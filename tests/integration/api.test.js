@@ -338,6 +338,39 @@ describe('Flashback API', () => {
             const now = await (await fetch(sidecarUrl())).json();
             assert.deepEqual(now.tags, ['winner']);
         });
+
+        it('PATCH sends only the change, and the answer names a conflict', async () => {
+            const patch = (route, body) => fetch(`${baseUrl}/api/documents/${route}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+            });
+            const base = (await fetch(sidecarUrl())).headers.get('x-flashback-etag');
+            const set = (was, now) => ({ path: DOC, base, ops: [{ op: 'field', name: 'swatch', was, now }] });
+
+            const ok = await patch('metadata', set(undefined, 'red'));
+            assert.equal(ok.status, 200);
+            const body = await ok.json();
+            assert.equal(body.ok, true);
+            assert.deepEqual(body.fix, []);
+            assert.ok(body.etag);
+
+            const conflict = await patch('metadata', set(undefined, 'blue'));
+            assert.equal(conflict.status, 409);
+            const refused = await conflict.json();
+            assert.equal(refused.code, 'item_conflict');
+            assert.deepEqual(refused.items, [{ field: 'swatch' }]);
+
+            assert.equal((await patch('file', { path: DOC, base: body.etag, content: 'patched', ops: [] })).status, 200);
+            assert.equal((await (await fetch(`${baseUrl}/api/documents/read?path=${encodeURIComponent(DOC)}`)).json()).content, 'patched');
+
+            const missing = await patch('metadata', { path: `${FOLDER}/none.md`, ops: [] });
+            assert.equal(missing.status, 404);
+            assert.equal((await missing.json()).code, undefined, 'a client takes a 404 with a code for an older server');
+            assert.equal((await patch('metadata', { ops: [] })).status, 400);
+            assert.equal((await patch('metadata', { path: DOC })).status, 400);
+            const pdf = await patch('file', { path: `${FOLDER}/x.pdf`, base: 'a.b', content: 'x', ops: [] });
+            assert.equal(pdf.status, 400);
+            assert.match((await pdf.json()).error, /read-only in the app/);
+        });
     });
 
 

@@ -136,6 +136,8 @@ describe('the private corners of the workspace', () => {
                 ['POST', '/documents/folder', { name: root, parentPath: '' }],
                 ['POST', '/documents/file', { name: 'x.md', parentPath: root }],
                 ['PUT', '/documents/file', { path: `${root}/${ENTRY}`, content: 'OVERWRITTEN' }],
+                ['PATCH', '/documents/file', { path: `${root}/${ENTRY}`, base: 'x.x', content: 'OVERWRITTEN', ops: [] }],
+                ['PATCH', '/documents/metadata', { path: root, isFolder: true, ops: [{ op: 'include', set: 'tags', values: ['x'] }] }],
                 ['DELETE', '/documents', { path: root, isFolder: true }],
             ]) {
                 const res = await call('admin', method, url, body);

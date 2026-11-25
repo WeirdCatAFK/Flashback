@@ -31,6 +31,8 @@ import { OWNER_SCOPE, currentScope, isOwnerScope, currentAccount } from '../../r
 import { ROLES, atLeast } from '../../../shared/roles.js';
 import { COVER_TYPES, COVER_PATTERNS, MAX_COVER_BYTES, cleanCover, clampCoverY } from '../../../shared/covers.js';
 import { swapTag } from '../../../shared/tagNames.js';
+import { applyOps, checkOps, diffSidecar } from '../../../shared/sidecarDiff.js';
+import { applySplice } from '../../../shared/splice.js';
 
 export function extractYoutubeId(url) {
     if (!url) return null;
@@ -652,6 +654,79 @@ export async function updateMetadata(relativePath, metadata, isFolder = false, {
         await _updateMetadataLocked(relativePath, metadata, isFolder);
         return { etag: Files.etag(relativePath, isFolder) };
     });
+}
+
+function _refuse(status, message, extra = {}) {
+    throw Object.assign(new Error(message), { status, ...extra });
+}
+
+const _sidecarHalf = (etag) => etag?.split('.')[1] ?? '-';
+
+/** Reads the sidecar that the ops change. A sidecar that cannot be parsed is an error, because a write would erase it. */
+function _preparePatch(relativePath, { base, ops, isFolder = false }) {
+    const shapeError = base != null && typeof base !== 'string' ? 'base must be a string' : checkOps(ops);
+    if (shapeError) _refuse(400, shapeError);
+
+    const abs = Files.safePath(relativePath);
+    const stat = fs.statSync(abs, { throwIfNoEntry: false });
+    if (!stat || stat.isDirectory() !== isFolder) _refuse(404, `Document not found: ${relativePath}`);
+
+    const onDisk = Files.getMetadata(relativePath, isFolder);
+    const current = Files.etag(relativePath, isFolder);
+    if (!onDisk && _sidecarHalf(current) !== '-') {
+        _refuse(422, `The sidecar of ${relativePath} cannot be read, so it was not changed.`, { code: 'sidecar_unreadable' });
+    }
+
+    const { next, conflicts } = applyOps(onDisk ?? {}, ops);
+    if (conflicts.length) {
+        _refuse(409, 'Someone else changed the same item.', { code: 'item_conflict', items: conflicts, etag: current });
+    }
+    return { next, applied: structuredClone(next), exact: _sidecarHalf(base) === _sidecarHalf(current) };
+}
+
+function _patchResult(relativePath, { applied, exact }, isFolder = false) {
+    const etag = Files.etag(relativePath, isFolder);
+    if (!exact) return { etag };
+    return { etag, fix: diffSidecar(applied, Files.getMetadata(relativePath, isFolder) ?? {}) };
+}
+
+export async function patchMetadata(relativePath, { base, ops, isFolder = false }) {
+    return await withDocument(relativePath, async () => {
+        const patch = _preparePatch(relativePath, { base, ops, isFolder });
+        if (ops.length) await _updateMetadataLocked(relativePath, patch.next, isFolder);
+        return _patchResult(relativePath, patch, isFolder);
+    });
+}
+
+export async function patchFile(relativePath, { base, splice, content, ops }) {
+    return await withDocument(relativePath, async () => {
+        const patch = _preparePatch(relativePath, { base, ops });
+        const body = _patchedBody(relativePath, { base, splice, content });
+        if (ops.length || body !== undefined) {
+            _preserveIdentity(patch.next, Files.getMetadata(relativePath));
+            await _updateFileLocked(relativePath, body, ops.length ? patch.next : undefined);
+        }
+        return _patchResult(relativePath, patch);
+    });
+}
+
+/** The reader detects the encoding. If it reads another length than the client saw, the offsets of a splice are wrong. */
+function _patchedBody(relativePath, { base, splice, content }) {
+    if (splice == null && content == null) return undefined;
+    if (!base) _refuse(400, 'A text needs the version that it started from.');
+    if (content != null && typeof content !== 'string') _refuse(400, 'content must be a string');
+    _assertFresh(relativePath, base, { part: 'body' });
+    if (content != null) return content;
+
+    const text = Files.readFile(relativePath).content;
+    if (splice.length !== text?.length) {
+        _refuse(409, 'The change does not fit the text. Send the whole text.', { code: 'splice_mismatch' });
+    }
+    try {
+        return applySplice(text, splice);
+    } catch (err) {
+        return _refuse(400, err.message);
+    }
 }
 
 function _countCardRemovals(metadata, isFolder, onDisk) {

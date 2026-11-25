@@ -59,6 +59,7 @@ export async function request(method, path, body = null) {
       status: res.status,
       code: err.code,
       etag: err.etag,
+      items: err.items,
     });
   }
   return res.json();
@@ -86,6 +87,10 @@ export async function download(path) {
 
 export function isStale(err) {
   return err?.status === 409 && err?.code === "stale";
+}
+
+export function isItemConflict(err) {
+  return err?.status === 409 && err?.code === "item_conflict";
 }
 
 export async function upload(path, formData) {

@@ -7,6 +7,7 @@ export const PERMISSIONS = {
     documents: [
         ["GET", "*", READER],
         ["PUT", "/metadata", COLLABORATOR],
+        ["PATCH", "/metadata", COLLABORATOR],
         ["*", "/cover", COLLABORATOR],
         ["*", "*", ADMIN],
     ],

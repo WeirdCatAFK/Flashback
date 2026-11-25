@@ -8,6 +8,7 @@ import {
 } from "../../../api/documents";
 import Modal from "../../base/Modal";
 import TagChipInput from "../../base/TagChipInput";
+import { mergeSet } from "../../../../shared/sidecarDiff.js";
 import { useT } from "../../../translations/index";
 import { looksLikeYoutube } from "./names.js";
 
@@ -85,6 +86,7 @@ export function FolderTagsModal({ path, onClose }) {
   const [inherited, setInherited] = useState([]);
   const [directTags, setDirectTags] = useState([]);
   const [excludedTags, setExcludedTags] = useState([]);
+  const [loaded, setLoaded] = useState({ direct: [], excluded: [] });
   const [allKnownTags, setAllKnownTags] = useState([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -99,6 +101,7 @@ export function FolderTagsModal({ path, onClose }) {
         setInherited(entity.inherited ?? []);
         setDirectTags(entity.direct ?? []);
         setExcludedTags(entity.excluded ?? []);
+        setLoaded({ direct: entity.direct ?? [], excluded: entity.excluded ?? [] });
         setAllKnownTags(all ?? []);
       })
       .catch(() => {});
@@ -118,7 +121,11 @@ export function FolderTagsModal({ path, onClose }) {
     setSaving(true);
     setError(null);
     try {
-      await mergeMetadata(path, (meta) => ({ ...meta, tags: directTags, excludedTags }), true);
+      await mergeMetadata(path, (meta) => ({
+        ...meta,
+        tags: mergeSet(loaded.direct, directTags, meta.tags ?? []),
+        excludedTags: mergeSet(loaded.excluded, excludedTags, meta.excludedTags ?? []),
+      }), true);
       onClose();
     } catch {
       setError(t("Save failed."));

@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { mergeMetadata, readFile } from "../../api/documents";
 import { useDataInvalidation } from "../../utils/dataBus";
 import { cleanCover } from "../../../shared/covers.js";
+import { mergeSet } from "../../../shared/sidecarDiff.js";
 import { createHighlightSaver } from "./renderers/highlightSaver.js";
 import {
   relocateSet,
@@ -86,11 +87,15 @@ export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
   const handleTagsChange = useCallback(
     async (newTags, newExcludedTags) => {
       if (!activeTab) return;
-      await mergeMetadata(activeTab, (meta) => ({ ...meta, tags: newTags, excludedTags: newExcludedTags }));
-      setTags(newTags);
-      setExcludedTags(newExcludedTags);
+      const saved = await mergeMetadata(activeTab, (meta) => ({
+        ...meta,
+        tags: mergeSet(tags, newTags, meta.tags ?? []),
+        excludedTags: mergeSet(excludedTags, newExcludedTags, meta.excludedTags ?? []),
+      }));
+      setTags(saved.tags ?? []);
+      setExcludedTags(saved.excludedTags ?? []);
     },
-    [activeTab],
+    [activeTab, tags, excludedTags],
   );
 
   const handleDirtyChange = useCallback(

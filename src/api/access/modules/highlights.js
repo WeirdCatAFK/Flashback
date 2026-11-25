@@ -167,6 +167,6 @@ export async function backfillCardAnchors() {
 }
 
 export async function syncFromSidecar(documentId, highlightsData) {
-    if (!Array.isArray(highlightsData) || highlightsData.length === 0) return;
+    if (!Array.isArray(highlightsData)) return;
     await highlightRows.syncDocument(documentId, highlightsData);
 }

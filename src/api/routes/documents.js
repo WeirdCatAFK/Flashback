@@ -17,6 +17,12 @@ const norm = (p) => (p ? path.normalize(p) : p);
 
 const isEditableBody = (relPath) => Documents.EDITABLE_BODY_EXTENSIONS.has(path.extname(relPath).toLowerCase());
 
+const refuseBody = (res, relPath) => res.status(400).json({
+  error: `Only ${[...Documents.EDITABLE_BODY_EXTENSIONS].join(', ')} documents have editable bodies; ` +
+    `${path.extname(relPath) || 'this format'} is read-only in the app. ` +
+    `Its flashcards, tags and highlights are edited through its sidecar (PUT /api/documents/metadata).`,
+});
+
 const CONFLICT_PHRASES = ['already exists', 'already in use'];
 const CLIENT_ERROR_PHRASES = ['Cannot create .flashback', 'Cannot overwrite the binary file', 'Invalid YouTube URL', 'Invalid URL', 'Failed to fetch', 'File not found'];
 const isConflict = (err) => CONFLICT_PHRASES.some(p => err.message?.includes(p));
@@ -28,6 +34,7 @@ const catchError = (fn) => (req, res, next) =>
       const body = { error: err.message };
       if (err.code) body.code = err.code;
       if (err.etag !== undefined) body.etag = err.etag;
+      if (err.items) body.items = err.items;
       if (err.retryAfter) res.set('Retry-After', String(err.retryAfter));
       return res.status(err.status).json(body);
     }
@@ -201,13 +208,7 @@ router.put(
   catchError(async (req, res) => {
     const relPath = norm(req.body.path);
     if (!relPath) return res.status(400).json({ error: "path required" });
-    if (req.body.content != null && !isEditableBody(relPath)) {
-      return res.status(400).json({
-        error: `Only ${[...Documents.EDITABLE_BODY_EXTENSIONS].join(', ')} documents have editable bodies; ` +
-          `${path.extname(relPath) || 'this format'} is read-only in the app. ` +
-          `Its flashcards, tags and highlights are edited through its sidecar (PUT /api/documents/metadata).`,
-      });
-    }
+    if (req.body.content != null && !isEditableBody(relPath)) return refuseBody(res, relPath);
     const { etag } = await Documents.updateFile(
       relPath, req.body.content, req.body.metadata, { ifMatch: req.body.ifMatch });
     res.json({ ok: true, etag });
@@ -226,6 +227,29 @@ router.put(
       { ifMatch: req.body.ifMatch },
     );
     res.json({ ok: true, etag });
+  }),
+);
+
+router.patch(
+  "/file",
+  catchError(async (req, res) => {
+    const { base, splice, content, ops } = req.body ?? {};
+    const relPath = norm(req.body?.path);
+    if (!relPath) return res.status(400).json({ error: "path required" });
+    if ((splice != null || content != null) && !isEditableBody(relPath)) return refuseBody(res, relPath);
+    const saved = await Documents.patchFile(relPath, { base, splice, content, ops });
+    res.json({ ok: true, ...saved });
+  }),
+);
+
+router.patch(
+  "/metadata",
+  catchError(async (req, res) => {
+    const { base, ops, isFolder = false } = req.body ?? {};
+    const relPath = norm(req.body?.path);
+    if (!relPath) return res.status(400).json({ error: "path required" });
+    const saved = await Documents.patchMetadata(relPath, { base, ops, isFolder: isFolder === true });
+    res.json({ ok: true, ...saved });
   }),
 );
 

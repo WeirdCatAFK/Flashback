@@ -1,6 +1,8 @@
 import {
   request,
   requestWithEtag,
+  getConnectionId,
+  isItemConflict,
   isStale,
   upload,
   uploadWithProgress,
@@ -8,6 +10,8 @@ import {
   getToken,
   appendToken,
 } from "./client.js";
+import { applyOps, diffSidecar } from "../../shared/sidecarDiff.js";
+import { makeSplice } from "../../shared/splice.js";
 
 export const listFolder = (path = "") =>
   request("GET", `/api/documents/list?path=${encodeURIComponent(path)}`);
@@ -24,15 +28,90 @@ export const getSidecar = (path, isFolder = false) =>
   );
 export const getGraph = () => request("GET", "/api/documents/graph");
 
-/** Reads the sidecar, applies transform and writes it back with ifMatch. A concurrent write makes the server answer 409, and the merge runs again on the fresh sidecar. */
-export async function mergeMetadata(path, transform, isFolder = false) {
+/** shortcut: 8 sidecars stay in memory, use a byte limit when sidecars pass 20 MB */
+const KEPT_SIDECARS = 8;
+const sidecars = new Map();
+let olderServer = null;
+
+function forget(path) {
+  sidecars.delete(path);
+}
+
+function remember(path, metadata, etag) {
+  forget(path);
+  if (!metadata || !etag) return;
+  sidecars.set(path, { metadata, etag, connection: getConnectionId() });
+  if (sidecars.size > KEPT_SIDECARS) forget(sidecars.keys().next().value);
+}
+
+async function fetchSidecar(path, isFolder = false) {
+  const { data, etag } = await requestWithEtag(
+    "GET",
+    `/api/documents/sidecar?path=${encodeURIComponent(path)}&isFolder=${isFolder}`,
+  );
+  if (data && !etag) throw new Error("The server sent no version for this document, so it was not saved.");
+  if (!isFolder) remember(path, data, etag);
+  return { metadata: data ?? {}, etag };
+}
+
+/** The sidecar that the last read returned. A folder is always read, so an old copy cannot hide a change. */
+async function baseSidecar(path, isFolder = false) {
+  const kept = isFolder ? null : sidecars.get(path);
+  return kept?.connection === getConnectionId() ? kept : fetchSidecar(path, isFolder);
+}
+
+/** A server without PATCH routes answers 404 with its own code to an admin, and 403 to everyone else. */
+const mayLackPatch = (err) => err.code === 404 || err.status === 403;
+
+/** Sends a save as ops. An older server gets the whole save instead, for the rest of this connection. */
+async function withPatch(path, patch, whole) {
+  if (olderServer !== getConnectionId()) {
+    try {
+      return await patch();
+    } catch (err) {
+      if (isItemConflict(err)) forget(path);
+      if (!mayLackPatch(err)) throw err;
+    }
+  }
+  forget(path);
+  const connection = getConnectionId();
+  const saved = await whole();
+  olderServer = connection;
+  return saved;
+}
+
+/** The sidecar after a save. Without a fix, someone else changed it too, so this reads it again. */
+async function settled(path, base, ops, { etag, fix }, isFolder = false) {
+  if (!fix) return (await fetchSidecar(path, isFolder)).metadata;
+  const metadata = applyOps(applyOps(base.metadata, ops).next, fix).next;
+  if (!isFolder) remember(path, metadata, etag);
+  return metadata;
+}
+
+function change(base, transform) {
+  const next = transform(structuredClone(base.metadata));
+  return diffSidecar(base.metadata, next);
+}
+
+/** Saves what transform changes in the sidecar, and returns the sidecar that the server has after it. */
+export const mergeMetadata = (path, transform, isFolder = false) =>
+  withPatch(
+    path,
+    async () => {
+      const base = await baseSidecar(path, isFolder);
+      const ops = change(base, transform);
+      if (!ops.length) return base.metadata;
+      const saved = await request("PATCH", "/api/documents/metadata", { path, isFolder, base: base.etag, ops });
+      return settled(path, base, ops, saved, isFolder);
+    },
+    () => putMetadata(path, transform, isFolder),
+  );
+
+async function putMetadata(path, transform, isFolder) {
   for (let attempt = 1; ; attempt++) {
-    const { data, etag } = await requestWithEtag(
-      "GET",
-      `/api/documents/sidecar?path=${encodeURIComponent(path)}&isFolder=${isFolder}`,
-    );
-    if (data && !etag) throw new Error("The server sent no version for this document, so it was not saved.");
-    const next = transform(data ?? {});
+    const { metadata, etag } = await fetchSidecar(path, isFolder);
+    const next = transform(metadata);
+    forget(path);
     try {
       await updateMetadata(path, next, isFolder, { ifMatch: etag ?? undefined });
       return next;
@@ -42,10 +121,41 @@ export async function mergeMetadata(path, transform, isFolder = false) {
   }
 }
 
+const half = (etag, i) => etag?.split(".")[i] ?? "-";
+
+/** Saves a text as one splice on base.body, together with what transform changes in the sidecar. */
+export const saveDocument = (path, { base, body }, transform) =>
+  withPatch(
+    path,
+    async () => {
+      const sidecar = await baseSidecar(path);
+      const ops = change(sidecar, transform);
+      const splice = makeSplice(base.body, body);
+      if (!splice && !ops.length) return { etag: base.etag, metadata: sidecar.metadata };
+      const send = (text) => request("PATCH", "/api/documents/file", {
+        path, base: `${half(base.etag, 0)}.${half(sidecar.etag, 1)}`, ops, ...text,
+      });
+      const saved = await send({ splice }).catch((err) => {
+        if (err.code !== "splice_mismatch") throw err;
+        return send({ content: body });
+      });
+      return { etag: saved.etag, metadata: await settled(path, sidecar, ops, saved) };
+    },
+    async () => {
+      const metadata = transform((await readFile(path)).metadata ?? {});
+      forget(path);
+      const saved = await updateFile(path, body, metadata, { ifMatch: base.etag ?? undefined });
+      return { etag: saved.etag ?? null, metadata };
+    },
+  );
+
 export const createFolder = (name, parentPath) =>
   request("POST", "/api/documents/folder", { name, parentPath });
-export const readFile = (path) =>
-  request("GET", `/api/documents/read?path=${encodeURIComponent(path)}`);
+export async function readFile(path) {
+  const data = await request("GET", `/api/documents/read?path=${encodeURIComponent(path)}`);
+  remember(path, data.metadata, data.etag);
+  return data;
+}
 export const readMetadata = async (path) => (await readFile(path)).metadata ?? {};
 export const createFile = (name, parentPath) =>
   request("POST", "/api/documents/file", { name, parentPath });
