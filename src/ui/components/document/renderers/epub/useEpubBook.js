@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import ePub from 'epubjs';
-import { mergeMetadata, readFile, fetchRaw } from '../../../../api/documents';
+import { readMetadata, fetchRaw } from '../../../../api/documents';
+import { useHighlightSave } from '../useHighlightSave';
 import { useUiZoomChange } from '../../../../utils/uiZoom';
 import { useT } from '../../../../translations/index';
 import { leanTo, applyStart, renditionTheme, clampFont, FONT_DEFAULT } from './epubTheme.js';
@@ -25,7 +26,7 @@ function forwardPointer(doc, e) {
 }
 
 export default function useEpubBook({
-  path, saveRef, onHighlightsChange, onSidecarRefresh, onExternalSelection, initialProgress, onProgress, progressRef, highlightsRef, setAll, onSelection, onMarkClicked, hitHighlight, onHighlightPick, marginShown = false,
+  path, saver, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState, onExternalSelection, initialProgress, onProgress, progressRef, highlightsRef, setAll, onSelection, onMarkClicked, hitHighlight, onHighlightPick, marginShown = false,
 }) {
   const { t } = useT();
   const [loading, setLoading] = useState(true);
@@ -177,7 +178,7 @@ export default function useEpubBook({
       try {
         const [buf, meta] = await Promise.all([
           fetchRaw(path),
-          readFile(path).then((d) => d.metadata ?? {}).catch(() => ({})),
+          readMetadata(path),
         ]);
         if (cancelled || !viewportRef.current) return;
         book = ePub(buf);
@@ -190,7 +191,7 @@ export default function useEpubBook({
         leanTo(rendition, viewportRef.current, marginShownRef.current, headHost);
         wireRendition(rendition);
 
-        const hls = meta.highlights ?? [];
+        const hls = saver.load(meta.highlights ?? []);
         setAll(hls);
         await rendition.display();
         if (cancelled) return;
@@ -270,22 +271,8 @@ export default function useEpubBook({
 
   useUiZoomChange(() => setImageHit(null));
 
-  const saveHandlerRef = useRef(null);
-  saveHandlerRef.current = async (metaTransform) => {
-    const savedPath = pathRef.current;
-    if (loadedPathRef.current !== savedPath) return;
-    try {
-      const nextMeta = await mergeMetadata(savedPath, (meta) => ({
-        ...(metaTransform ? metaTransform(meta) : meta),
-        highlights: highlightsRef.current,
-      }));
-      onHighlightsChange?.(savedPath, highlightsRef.current);
-      onSidecarRefresh?.(savedPath, nextMeta);
-    } catch { }
-  };
-  useEffect(() => {
-    if (saveRef) saveRef.current = (meta) => saveHandlerRef.current?.(meta);
-    return () => { if (saveRef) saveRef.current = null; };
+  useHighlightSave({
+    path, saver, loadedPathRef, highlightsRef, show: setAll, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState,
   });
 
   useEffect(() => {

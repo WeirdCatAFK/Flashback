@@ -3,6 +3,7 @@ import { useEditor } from '@tiptap/react';
 import { readFile, updateFile } from '../../../api/documents';
 import { isStale } from '../../../api/client';
 import { createHighlightCommands } from './highlights';
+import { saveText, draftOf } from './textSave.js';
 
 export function useHighlightableRenderer({
   path,
@@ -16,16 +17,19 @@ export function useHighlightableRenderer({
   highlightRef,
   onHighlightsChange,
   onSidecarRefresh,
-  draftContent,
+  draft: savedDraft,
   onDraftChange,
+  onDraftSaved,
+  onSaveState,
   readOnly = false,
 }) {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   const isDirtyRef = useRef(false);
   const loadingIntoEditorRef = useRef(false);
-  const draftRef = useRef(draftContent);
-  draftRef.current = draftContent;
+  const draftRef = useRef(savedDraft);
+  draftRef.current = savedDraft;
   const pathRef = useRef(path);
   pathRef.current = path;
 
@@ -39,20 +43,22 @@ export function useHighlightableRenderer({
   onSidecarRefreshRef.current = onSidecarRefresh;
   const loadedPathRef = useRef(null);
   const loadedEtagRef = useRef(null);
+  const seenRef = useRef(new Set());
+  const saveQueueRef = useRef(Promise.resolve());
   const [conflict, setConflict] = useState(null);
 
   const editor = useEditor({
     extensions,
     content: '',
-    editable: !readOnly,
+    editable: false,
     editorProps: { attributes: { class: editorClass, 'data-column': '' } },
     onUpdate: ({ editor }) => {
-      if (loadingIntoEditorRef.current) return;
+      if (loadingIntoEditorRef.current || loadedPathRef.current !== pathRef.current) return;
       if (!isDirtyRef.current) {
         isDirtyRef.current = true;
         onDirtyChange?.(pathRef.current, true);
       }
-      onDraftChange?.(pathRef.current, serialize(editor));
+      onDraftChange?.(pathRef.current, { content: serialize(editor), etag: loadedEtagRef.current });
     },
   });
 
@@ -61,34 +67,42 @@ export function useHighlightableRenderer({
   if (prevPathForLoad !== path || prevEditorForLoad !== editor) {
     setPrevPathForLoad(path);
     setPrevEditorForLoad(editor);
-    if (path && editor) setLoading(true);
+    if (path && editor) {
+      setLoading(true);
+      setLoadError(null);
+    }
   }
 
   const handleSaveRef = useRef(null);
-  handleSaveRef.current = async (metaTransform, { force = false } = {}) => {
-    if (!editor) return;
+  const runSave = async (transform, force) => {
+    if (!editor || editor.isDestroyed) return;
     const savedPath = pathRef.current;
     if (loadedPathRef.current !== savedPath) return;
+    const body = serialize(editor);
     try {
-      const body = serialize(editor);
-      let baseMeta = {};
-      try { baseMeta = (await readFile(savedPath)).metadata ?? {}; } catch { }
-      if (metaTransform) baseMeta = metaTransform(baseMeta);
-      const { highlights } = reconcile(editor, baseMeta.highlights ?? []);
-      const nextMeta = { ...baseMeta, highlights };
-      const res = await updateFile(savedPath, body, nextMeta, {
-        ifMatch: force ? undefined : loadedEtagRef.current,
+      const { etag, metadata, shownIds } = await saveText({
+        path: savedPath, body, etag: loadedEtagRef.current, seen: seenRef.current, force, transform,
+        reconcile: (existing) => reconcile(editor, existing), readFile, updateFile,
       });
-      loadedEtagRef.current = res?.etag ?? null;
+      loadedEtagRef.current = etag;
+      for (const id of shownIds) seenRef.current.add(id);
       setConflict(null);
-      isDirtyRef.current = false;
-      onDirtyChange?.(savedPath, false);
-      onDraftChange?.(savedPath, undefined);
-      onHighlightsChange?.(savedPath, highlights);
-      onSidecarRefresh?.(savedPath, nextMeta);
+      const typedSince = !editor.isDestroyed && serialize(editor) !== body;
+      isDirtyRef.current = typedSince;
+      onDraftSaved?.(savedPath, body, etag);
+      onSaveState?.(savedPath, null);
+      onDirtyChange?.(savedPath, typedSince);
+      onHighlightsChange?.(savedPath, metadata.highlights);
+      onSidecarRefresh?.(savedPath, metadata);
     } catch (err) {
       if (isStale(err)) setConflict({ path: savedPath, etag: err.etag ?? null });
+      onSaveState?.(savedPath, isStale(err) ? null : err);
+      onDirtyChange?.(savedPath, true);
     }
+  };
+  handleSaveRef.current = (transform, { force = false } = {}) => {
+    saveQueueRef.current = saveQueueRef.current.then(() => runSave(transform, force));
+    return saveQueueRef.current;
   };
 
   useEffect(() => {
@@ -105,6 +119,7 @@ export function useHighlightableRenderer({
     loadContentRef.current(editor, data.content ?? '', data.metadata ?? {});
     loadingIntoEditorRef.current = false;
     loadedEtagRef.current = data.etag ?? null;
+    seenRef.current = new Set((data.metadata?.highlights ?? []).map((h) => h.id));
     isDirtyRef.current = false;
     setConflict(null);
     onDirtyChangeRef.current?.(targetPath, false);
@@ -125,37 +140,42 @@ export function useHighlightableRenderer({
     let isMounted = true;
     const draft = draftRef.current;
     const targetPath = path;
-    if (loadedPathRef.current === targetPath) loadedPathRef.current = null;
+    loadedPathRef.current = null;
+    editor.setEditable(false, false);
 
     const apply = (body, isDraft, metadata, etag = null) => {
       if (!isMounted || pathRef.current !== targetPath) return;
       const meta = metadata ?? {};
       loadedEtagRef.current = etag;
+      seenRef.current = new Set((meta.highlights ?? []).map((h) => h.id));
       setConflict(null);
       loadingIntoEditorRef.current = true;
       loadContentRef.current(editor, body, meta);
       loadingIntoEditorRef.current = false;
       isDirtyRef.current = isDraft;
       loadedPathRef.current = targetPath;
+      editor.setEditable(!readOnly, false);
       if (!isDraft) onDirtyChangeRef.current?.(targetPath, false);
       onHighlightsChangeRef.current?.(targetPath, meta.highlights ?? []);
       onSidecarRefreshRef.current?.(targetPath, meta);
       setLoading(false);
     };
 
-    if (draft !== undefined) {
-      readFile(targetPath)
-        .then((data) => apply(draft, true, data.metadata, data.etag))
-        .catch(() => apply(draft, true, {}, null));
-      return;
-    }
-
-    readFile(targetPath)
-      .then((data) => apply(data.content ?? '', false, data.metadata, data.etag))
-      .catch(() => { if (isMounted) setLoading(false); });
+    const restore = (data) => {
+      const restored = draftOf(draft, data);
+      apply(restored.body, true, restored.metadata, restored.etag);
+    };
+    const load = draft !== undefined
+      ? readFile(targetPath).catch(() => null).then(restore)
+      : readFile(targetPath).then((data) => apply(data.content ?? '', false, data.metadata, data.etag));
+    load.catch((err) => {
+      if (!isMounted) return;
+      setLoadError(err.message);
+      setLoading(false);
+    });
 
     return () => { isMounted = false; };
-  }, [editor, path]);
+  }, [editor, path, readOnly]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -168,5 +188,5 @@ export function useHighlightableRenderer({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  return { editor, loading, conflict, reloadFromDisk, overwrite };
+  return { editor, loading, loadError, conflict, reloadFromDisk, overwrite };
 }

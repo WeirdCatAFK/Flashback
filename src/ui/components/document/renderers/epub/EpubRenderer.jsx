@@ -10,13 +10,13 @@ import './EpubRenderer.css';
 import '../Renderer.css';
 
 export default function EpubRenderer({
-  path, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onExternalSelection, onHighlightPick, onImagePick, initialProgress, onProgress, progressRef, toolsTarget, head,
+  path, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, onExternalSelection, onHighlightPick, onImagePick, initialProgress, onProgress, progressRef, toolsTarget, head,
   renderMargin, marginShown,
 }) {
   const { t } = useT();
   const hl = useEpubHighlights({ highlightRef });
   const book = useEpubBook({
-    path, saveRef, onHighlightsChange, onSidecarRefresh, onExternalSelection, initialProgress, onProgress, progressRef,
+    path, saver, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState, onExternalSelection, initialProgress, onProgress, progressRef,
     highlightsRef: hl.highlightsRef, setAll: hl.setAll, onSelection: hl.onSelection, onMarkClicked: hl.onMarkClicked,
     hitHighlight: hl.hitAt, onHighlightPick, marginShown,
   });

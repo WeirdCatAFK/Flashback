@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { mergeMetadata, readFile, fetchYoutubeTranscript } from '../../../../api/documents';
+import { readFile, fetchYoutubeTranscript } from '../../../../api/documents';
 import { useT } from '../../../../translations/index';
 import { parseVideoMeta, transcriptFrom, newMarker, withMarker } from './player.js';
 import { groupCues, placeHighlights, paraIndexAt, cueAt, timeAtOffset, rangeOverlapping } from './transcript.js';
 import { formatTime } from './time.js';
+import { useHighlightSave } from '../useHighlightSave';
 
 const SAME_MOMENT = 2;
 
@@ -30,7 +31,7 @@ function selectionInTranscript(root) {
   return to > from ? { index: Number(startEl.dataset.para), from, to } : null;
 }
 
-export default function useYoutubeDocument({ path, reloadTick, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, seekRef, textRootRef }) {
+export default function useYoutubeDocument({ path, reloadTick, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, seekRef, textRootRef }) {
   const { t } = useT();
   const [meta, setMeta] = useState(null);
   const [highlights, setHighlights] = useState([]);
@@ -71,7 +72,7 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
     let mounted = true;
     readFile(path).then(({ content, metadata }) => {
       if (!mounted) return;
-      const hls = metadata?.highlights ?? [];
+      const hls = saver.load(metadata?.highlights ?? []);
       setMeta(parseVideoMeta(content, metadata));
       setAll(hls);
       const tr = transcriptFrom(metadata);
@@ -90,19 +91,8 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, reloadTick]);
 
-  const saveHandlerRef = useRef(null);
-  saveHandlerRef.current = async () => {
-    const savedPath = pathRef.current;
-    if (loadedPathRef.current !== savedPath) return;
-    try {
-      const nextMeta = await mergeMetadata(savedPath, (meta) => ({ ...meta, highlights: highlightsRef.current }));
-      onHighlightsChange?.(savedPath, highlightsRef.current);
-      onSidecarRefresh?.(savedPath, nextMeta);
-    } catch { }
-  };
-  useEffect(() => {
-    if (saveRef) saveRef.current = () => saveHandlerRef.current?.();
-    return () => { if (saveRef) saveRef.current = null; };
+  const saveHandlerRef = useHighlightSave({
+    path, saver, loadedPathRef, highlightsRef, show: setAll, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState,
   });
 
   const addMomentAt = useCallback((seconds) => {
@@ -125,7 +115,7 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
     setComposing(marker.id);
     saveHandlerRef.current?.();
     return marker.id;
-  }, []);
+  }, [saveHandlerRef]);
 
   const setNoteText = useCallback((id, text) => {
     setComposing(null);
@@ -135,13 +125,13 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
     if (next === h.text) return;
     setAll(highlightsRef.current.map((x) => (x.id === id ? { ...x, text: next, updatedAt: new Date().toISOString() } : x)));
     saveHandlerRef.current?.();
-  }, []);
+  }, [saveHandlerRef]);
 
   const removeMoment = useCallback((id) => {
     setAll(highlightsRef.current.filter((h) => h.id !== id));
     if (currentHlRef.current === id) currentHlRef.current = null;
     saveHandlerRef.current?.();
-  }, []);
+  }, [saveHandlerRef]);
 
   const fetchTranscript = useCallback(async () => {
     const target = pathRef.current;

@@ -9,6 +9,7 @@ import CardBench from "../flashcard/CardBench";
 import useCardBench from "../flashcard/useCardBench";
 import { rendererFor } from "./renderers/registry";
 import ReadingBar from "./ReadingBar";
+import SaveErrorBanner from "./SaveErrorBanner";
 import { useReadProgress } from "./useReadProgress";
 import { useT } from "../../translations/index";
 import { useSession } from "../../utils/sessionContext.js";
@@ -53,6 +54,10 @@ export default function DocumentEditor({
   );
 
   const doc = useDocumentEditor({ activeTab, openTabs, relocation });
+  const previewIsDirty = doc.dirtyPaths.has(previewTab);
+  useEffect(() => {
+    if (previewIsDirty) onTabDoubleClick?.(previewTab);
+  }, [previewIsDirty, previewTab, onTabDoubleClick]);
   const sel = useSelectionToolbar({ isActive, rendererRef });
   const actions = useHighlightActions({
     activeTab,
@@ -206,6 +211,13 @@ export default function DocumentEditor({
       <div className="doc-editor-body">
         <div className="doc-editor-content">
           {readingBar}
+          {doc.saveErrors.has(activeTab) && (
+            <SaveErrorBanner
+              error={doc.saveErrors.get(activeTab)}
+              onRetry={() => saveRef.current?.()}
+              onDiscard={() => doc.discardChanges(activeTab)}
+            />
+          )}
           <div
             key={activeTab}
             className={`doc-editor-renderer${activeRenderer.hostsHead ? " doc-editor-renderer--hosted" : ""}${activeRenderer.marginCards && marginShown ? " has-margin" : ""}`}
@@ -227,8 +239,11 @@ export default function DocumentEditor({
                 highlightRef={highlightRef}
                 onHighlightsChange={doc.handleHighlightsChange}
                 onSidecarRefresh={doc.handleSidecarRefresh}
-                draftContent={doc.drafts.get(activeTab)}
+                saver={doc.savers.get(activeTab)}
+                onSaveState={doc.handleSaveState}
+                draft={doc.drafts.get(activeTab)}
                 onDraftChange={doc.handleDraftChange}
+                onDraftSaved={doc.handleDraftSaved}
                 onNavigate={onNavigate}
                 onExternalSelection={sel.onExternalSelection}
                 onHighlightPick={sel.pick}

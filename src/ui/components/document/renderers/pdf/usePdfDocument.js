@@ -1,20 +1,19 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { mergeMetadata, readFile, rawDocumentUrl } from '../../../../api/documents';
+import { readMetadata, rawDocumentUrl } from '../../../../api/documents';
 import { useT } from '../../../../translations/index';
 import { getUiZoom } from '../../../../utils/uiZoom';
 import { findScroller } from '../scroller';
+import { useHighlightSave } from '../useHighlightSave';
 import { SCALE_DEFAULT, zoomedIn, zoomedOut, fitScale, pageAtTop, wheelScale } from './geometry.js';
 import { getDocument } from './pdfjs.js';
 
-export default function usePdfDocument({ path, saveRef, onHighlightsChange, onSidecarRefresh, initialProgress, onProgress, progressRef }) {
+export default function usePdfDocument({ path, saver, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState, initialProgress, onProgress, progressRef }) {
   const { t } = useT();
   const [pages, setPages] = useState([]);
   const [highlights, setHighlights] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [scale, setScale] = useState(SCALE_DEFAULT);
-  const pathRef = useRef(path);
-  pathRef.current = path;
   const highlightsRef = useRef(highlights);
   highlightsRef.current = highlights;
   const loadedPathRef = useRef(null);
@@ -37,13 +36,13 @@ export default function usePdfDocument({ path, saveRef, onHighlightsChange, onSi
 
     Promise.all([
       getDocument({ url: rawDocumentUrl(path) }).promise,
-      readFile(path).then((d) => d.metadata ?? {}).catch(() => ({})),
+      readMetadata(path),
     ]).then(async ([pdf, meta]) => {
       if (!mounted) return;
       const nums = Array.from({ length: pdf.numPages }, (_, i) => i + 1);
       const pgs = await Promise.all(nums.map((n) => pdf.getPage(n)));
       if (!mounted) return;
-      const hls = meta.highlights ?? [];
+      const hls = saver.load(meta.highlights ?? []);
       setPages(pgs);
       setAll(hls);
       loadedPathRef.current = path;
@@ -106,23 +105,8 @@ export default function usePdfDocument({ path, saveRef, onHighlightsChange, onSi
     return () => { progressRef.current = null; };
   }, [progressRef, pages, scroller]);
 
-  const saveHandlerRef = useRef(null);
-  saveHandlerRef.current = async (metaTransform) => {
-    const savedPath = pathRef.current;
-    if (loadedPathRef.current !== savedPath) return;
-    try {
-      const nextMeta = await mergeMetadata(savedPath, (meta) => ({
-        ...(metaTransform ? metaTransform(meta) : meta),
-        highlights: highlightsRef.current,
-      }));
-      onHighlightsChange?.(savedPath, highlightsRef.current);
-      onSidecarRefresh?.(savedPath, nextMeta);
-    } catch { }
-  };
-
-  useEffect(() => {
-    if (saveRef) saveRef.current = (meta) => saveHandlerRef.current?.(meta);
-    return () => { if (saveRef) saveRef.current = null; };
+  const saveHandlerRef = useHighlightSave({
+    path, saver, loadedPathRef, highlightsRef, show: setAll, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState,
   });
 
   const anchorRef = useRef(null);

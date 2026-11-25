@@ -1,3 +1,5 @@
+import { readEtag } from "../../shared/etag.js";
+
 let baseUrl = null;
 let apiToken = null;
 
@@ -70,7 +72,7 @@ export async function requestWithEtag(method, path) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw Object.assign(new Error(err.error ?? res.statusText), { status: res.status });
   }
-  return { data: await res.json(), etag: res.headers.get("ETag") };
+  return { data: await res.json(), etag: readEtag(res.headers) };
 }
 
 export async function download(path) {

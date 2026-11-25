@@ -304,7 +304,8 @@ describe('Flashback API', () => {
                 method: 'OPTIONS',
                 headers: { Origin: 'http://localhost:51234', 'Access-Control-Request-Method': 'GET' },
             });
-            assert.match(res.headers.get('access-control-expose-headers') ?? '', /ETag/i);
+            assert.match(res.headers.get('access-control-expose-headers') ?? '', /\bETag\b/i);
+            assert.match(res.headers.get('access-control-expose-headers') ?? '', /X-Flashback-ETag/i);
         });
     });
 
@@ -325,6 +326,7 @@ describe('Flashback API', () => {
             const etag = first.headers.get('etag');
             const sidecar = await first.json();
             assert.ok(etag, 'the sidecar read carries an ETag');
+            assert.equal(first.headers.get('x-flashback-etag'), etag, 'a proxy does not rewrite this header');
 
             const winner = await writeMeta({ ...sidecar, tags: ['winner'] }, etag);
             assert.equal(winner.status, 200);

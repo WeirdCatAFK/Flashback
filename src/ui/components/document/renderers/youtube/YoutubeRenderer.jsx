@@ -17,7 +17,7 @@ import '../Renderer.css';
 const FRESH_MS = 900;
 
 export default function YoutubeRenderer({
-  path, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, initialProgress, onProgress, progressRef, toolsTarget,
+  path, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, initialProgress, onProgress, progressRef, toolsTarget,
 }) {
   const { t } = useT();
   const [reloadTick, setReloadTick] = useState(0);
@@ -28,7 +28,7 @@ export default function YoutubeRenderer({
   const slotRef = useRef(null);
   const frameRef = useRef(null);
   const seekRef = useRef(null);
-  const doc = useYoutubeDocument({ path, reloadTick, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, seekRef, textRootRef });
+  const doc = useYoutubeDocument({ path, reloadTick, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, seekRef, textRootRef });
   const { meta } = doc;
   const embedSrc = youtubeEmbedUrl(meta?.videoId);
   const onMarkAt = (seconds) => {

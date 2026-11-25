@@ -53,7 +53,7 @@ const loadContent = (editor, text, meta) => {
 export default function TextRenderer({ initialProgress, onProgress, progressRef, ...props }) {
   const { t } = useT();
   const containerRef = useRef(null);
-  const { editor, loading, conflict, reloadFromDisk, overwrite } = useHighlightableRenderer({
+  const { editor, loading, loadError, conflict, reloadFromDisk, overwrite } = useHighlightableRenderer({
     ...props,
     extensions: EXTENSIONS,
     editorClass: 'text-tiptap',
@@ -75,6 +75,7 @@ export default function TextRenderer({ initialProgress, onProgress, progressRef,
   return (
     <div className="text-tiptap-container" ref={containerRef}>
       {conflict && <ConflictBanner onReload={reloadFromDisk} onOverwrite={overwrite} />}
+      {loadError && <div className="renderer-error">{t('Could not load the document: {error}', { error: loadError })}</div>}
       {loading && <div className="renderer-loading">{t('Loading…')}</div>}
       <EditorContent editor={editor} className="text-tiptap-wrapper" />
     </div>

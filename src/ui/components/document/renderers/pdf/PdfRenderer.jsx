@@ -60,10 +60,10 @@ function ZoomField({ scale, onZoom, label }) {
 }
 
 export default function PdfRenderer({
-  path, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, initialProgress, onProgress, progressRef, toolsTarget,
+  path, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, initialProgress, onProgress, progressRef, toolsTarget,
 }) {
   const { t, tp } = useT();
-  const doc = usePdfDocument({ path, saveRef, onHighlightsChange, onSidecarRefresh, initialProgress, onProgress, progressRef });
+  const doc = usePdfDocument({ path, saver, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState, initialProgress, onProgress, progressRef });
   const { pages, highlights, loading, error, scale } = doc;
   const hl = usePdfHighlights({ highlightRef, highlightsRef: doc.highlightsRef, setAll: doc.setAll, pages, pagesRef: doc.pagesRef, scale, save: doc.save });
 

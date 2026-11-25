@@ -8,6 +8,7 @@ import * as Documents from '../access/modules/documents.js';
 import * as Decks from '../access/modules/decks.js';
 import { cleanTagName } from "../../shared/tagNames.js";
 import { MAX_COVER_BYTES } from "../../shared/covers.js";
+import { ETAG_HEADER } from "../../shared/etag.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fieldNestingDepth: 0 } });
@@ -157,7 +158,7 @@ router.get(
     const isFolder = req.query.isFolder === "true";
     const found = Documents.readSidecar(relPath, isFolder);
     if (!found) return res.status(404).json({ error: "sidecar not found" });
-    if (found.etag) res.set("ETag", found.etag);
+    if (found.etag) res.set({ ETag: found.etag, [ETAG_HEADER]: found.etag });
     res.json(found.sidecar);
   }),
 );

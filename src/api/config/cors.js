@@ -3,6 +3,7 @@
  * A refused origin gets 403, not just a missing header, because a simple cross-origin POST runs without a preflight.
  */
 import { getAllowedOrigins } from '../access/primitives/config.js';
+import { ETAG_HEADER } from '../../shared/etag.js';
 
 const ALLOWED_HEADERS = [
     'Origin',
@@ -35,7 +36,7 @@ export default (req, res, next) => {
     res.header('Access-Control-Allow-Origin', origin);
     res.header('Vary', 'Origin');
     res.header('Access-Control-Allow-Headers', ALLOWED_HEADERS);
-    res.header('Access-Control-Expose-Headers', 'ETag');
+    res.header('Access-Control-Expose-Headers', `ETag, ${ETAG_HEADER}`);
 
     if (req.method === 'OPTIONS') {
         res.header('Access-Control-Allow-Methods', ALLOWED_METHODS);

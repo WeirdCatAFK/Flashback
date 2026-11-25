@@ -31,6 +31,7 @@ export async function mergeMetadata(path, transform, isFolder = false) {
       "GET",
       `/api/documents/sidecar?path=${encodeURIComponent(path)}&isFolder=${isFolder}`,
     );
+    if (data && !etag) throw new Error("The server sent no version for this document, so it was not saved.");
     const next = transform(data ?? {});
     try {
       await updateMetadata(path, next, isFolder, { ifMatch: etag ?? undefined });
@@ -45,6 +46,7 @@ export const createFolder = (name, parentPath) =>
   request("POST", "/api/documents/folder", { name, parentPath });
 export const readFile = (path) =>
   request("GET", `/api/documents/read?path=${encodeURIComponent(path)}`);
+export const readMetadata = async (path) => (await readFile(path)).metadata ?? {};
 export const createFile = (name, parentPath) =>
   request("POST", "/api/documents/file", { name, parentPath });
 export const updateFile = (path, content, metadata, { ifMatch } = {}) =>

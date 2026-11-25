@@ -1,3 +1,5 @@
+import { readEtag } from '../shared/etag.js';
+
 const baseUrl = () => process.env.FLASHBACK_API_URL || 'http://localhost:50500';
 const apiToken = () => process.env.FLASHBACK_API_TOKEN || null;
 
@@ -25,7 +27,7 @@ export async function requestWithEtag(method, path) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw Object.assign(new Error(err.error ?? res.statusText), { status: res.status });
   }
-  return { data: await res.json(), etag: res.headers.get('ETag') };
+  return { data: await res.json(), etag: readEtag(res.headers) };
 }
 
 export async function requestBuffer(path) {

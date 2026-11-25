@@ -13,6 +13,7 @@ import { onFlashbackNavigate } from '../../../../api/desktop';
 import { useScrollProgress } from '../useScrollProgress';
 import { useT } from '../../../../translations/index';
 import './MarkdownRenderer.css';
+import '../Renderer.css';
 
 /** Priority 50 sorts this after tiptap-markdown's own link mark, so this one wins the schema slot. */
 const MarkdownLink = Link.extend({
@@ -55,7 +56,7 @@ const loadContent = (editor, markdown, meta) => {
 export default function MarkdownRenderer({ onNavigate, initialProgress, onProgress, progressRef, ...props }) {
   const { t } = useT();
   const containerRef = useRef(null);
-  const { editor, loading, conflict, reloadFromDisk, overwrite } = useHighlightableRenderer({
+  const { editor, loading, loadError, conflict, reloadFromDisk, overwrite } = useHighlightableRenderer({
     ...props,
     extensions: EXTENSIONS,
     editorClass: 'tiptap-editor',
@@ -116,6 +117,7 @@ export default function MarkdownRenderer({ onNavigate, initialProgress, onProgre
       onDrop={handleDrop}
     >
       {conflict && <ConflictBanner onReload={reloadFromDisk} onOverwrite={overwrite} />}
+      {loadError && <div className="renderer-error">{t('Could not load the document: {error}', { error: loadError })}</div>}
       <div className="editor-content-wrapper">
         {loading && (
           <div className="editor-loading-overlay">{t('Loading Editor…')}</div>
