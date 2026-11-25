@@ -117,6 +117,26 @@ describe('Flashback API', () => {
     });
 
 
+    describe('Binding', () => {
+        const boundTo = async (config) => {
+            const bound = new Api({ port: 0, logFormat: 'tiny', apiToken: API_TOKEN, ...config });
+            try { return (await bound.start()).address().address; } finally { await bound.stop(); }
+        };
+
+        it('listens on loopback only by default', async () => {
+            assert.equal(await boundTo({}), '127.0.0.1');
+        });
+
+        it('listens on the configured interface', async () => {
+            assert.equal(await boundTo({ host: '127.0.0.1' }), '127.0.0.1');
+        });
+
+        it('listens on every interface when the config asks for it', async () => {
+            assert.equal(await boundTo({ host: '0.0.0.0', isLocalhost: false }), '0.0.0.0');
+        });
+    });
+
+
     describe('Authentication', () => {
         const probe = () => `${baseUrl}/api/documents/list?path=`;
 

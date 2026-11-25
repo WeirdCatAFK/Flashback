@@ -50,6 +50,9 @@ export const ROUTERS = {
   accounts: accountsRouter,
 };
 
+/** On Windows, localhost resolves to ::1 first, which would refuse a client that connects to 127.0.0.1. */
+const bindAddress = (host) => (host === 'localhost' ? '127.0.0.1' : host);
+
 class api {
   constructor(config = {}) {
     this.app = express();
@@ -142,7 +145,7 @@ class api {
 
     return new Promise((resolve, reject) => {
       this.server = this.app
-        .listen(this.port, () => {
+        .listen(this.port, bindAddress(this.host), () => {
           console.log(`Server is running on port ${this.port}`);
           resolve(this.server);
         })
