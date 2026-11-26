@@ -96,6 +96,13 @@ describe('two people change one sidecar', () => {
     assert.deepEqual(conflicts, [{ list: 'highlights', key: 'n' }]);
   });
 
+  test('my own insert again, with other dates, is no conflict', () => {
+    const theirs = { ...base, highlights: [...base.highlights, hl('n', { createdAt: '1', updatedAt: '1' })] };
+    const { next, conflicts } = merge(base, theirs, { ...base, highlights: [...base.highlights, hl('n', { createdAt: '2', updatedAt: '2' })] });
+    assert.deepEqual(conflicts, []);
+    assert.deepEqual(next, theirs);
+  });
+
   test('tags of both stay', () => {
     assert.deepEqual(merge(base, { ...base, tags: ['a', 't'] }, { ...base, tags: ['a', 'm'] }).next.tags, ['a', 't', 'm']);
   });

@@ -218,6 +218,16 @@ describe('PATCH of a text', () => {
         assert.deepEqual(bytes(doc), before);
     });
 
+    it('names the newer body before a conflict on an item, so the client can merge', async () => {
+        const from = sidecar();
+        const { content, etag } = read();
+        await patch((m) => ({ ...m, highlights: [hl('a', { start: 5 }), hl('b')] }));
+        await save('theirs\n');
+        await rejectsWith(Documents.patchFile(doc, {
+            base: etag, splice: makeSplice(content, 'mine'), ops: wire(diffSidecar(from, { ...from, highlights: [hl('a', { start: 9 }), hl('b')] })),
+        }), 409, 'stale');
+    });
+
     it('accepts ops with an old body when it sends no text', async () => {
         const base = read().etag;
         await save('theirs\n');

@@ -1,7 +1,7 @@
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHighlightSaver } from '../../src/ui/components/document/renderers/highlightSaver.js';
-import { saveText, draftOf } from '../../src/ui/components/document/renderers/textSave.js';
+import { saveText, ownSave, rebaseHighlights } from '../../src/ui/components/document/renderers/textSave.js';
 import { settleDraft } from '../../src/ui/components/document/tabsState.js';
 import { initClient, isItemConflict, isStale } from '../../src/ui/api/client.js';
 import { mergeSet } from '../../src/shared/sidecarDiff.js';
@@ -125,67 +125,141 @@ describe('highlight saver', () => {
 });
 
 describe('text save', () => {
-  const reconcile = (kept) => (existing) => ({ highlights: existing.filter((h) => kept.includes(h.id)) });
-  const args = (over = {}) => ({
-    path: 'a.md', body: 'new', etag: 'e1.s1', seen: new Set(['a']), reconcile: reconcile(['a']),
-    readFile: async () => ({ metadata: { highlights: [hl('a')], flashcards: [1], tags: ['t'] } }),
-    updateFile: async () => ({ etag: 'e2.s2' }),
-    ...over,
-  });
-
-  test('a failed read of the sidecar stops the save, so the cards and tags stay', async () => {
-    let wrote = false;
-    await assert.rejects(saveText(args({
-      readFile: async () => { throw new Error('offline'); },
-      updateFile: async () => { wrote = true; },
-    })), /offline/);
-    assert.equal(wrote, false);
-  });
-
-  test('a save keeps the cards, the tags and a highlight that this editor never saw', async () => {
-    let sent = null;
-    await saveText(args({
-      readFile: async () => ({ metadata: { highlights: [hl('a'), hl('theirs')], flashcards: [1], tags: ['t'] } }),
-      updateFile: async (_path, _body, metadata) => { sent = metadata; return { etag: 'e2.s2' }; },
-    }));
-    assert.deepEqual(sent, { highlights: [hl('a'), hl('theirs')], flashcards: [1], tags: ['t'] });
-  });
-
-  test('a save removes a highlight that this editor had and no longer has', async () => {
-    let sent = null;
-    await saveText(args({
-      reconcile: reconcile([]),
-      updateFile: async (_path, _body, metadata) => { sent = metadata; return { etag: 'e2.s2' }; },
-    }));
-    assert.deepEqual(sent.highlights, []);
-  });
-
-  test('the save names the version the edit started from, except when the user overwrites', async () => {
-    const seen = [];
-    const updateFile = async (_p, _b, _m, { ifMatch }) => { seen.push(ifMatch); return { etag: 'x' }; };
-    await saveText(args({ updateFile }));
-    await saveText(args({ updateFile, force: true }));
-    assert.deepEqual(seen, ['e1.s1', undefined]);
-  });
-
-  test('a restored draft keeps the version it started from, not the one on the server now', () => {
-    const draft = { content: 'mine', etag: 'old.s' };
-    assert.deepEqual(draftOf(draft, { content: 'theirs', etag: 'new.s', metadata: { tags: [] } }), {
-      body: 'mine', etag: 'old.s', metadata: { tags: [] },
+  const mark = (extra = {}) => ({ color: 'amber', text: 'cat', ...extra });
+  const entry = (id, extra = {}) => ({ id, color: 'amber', text: 'cat', createdAt: '1', updatedAt: '1', ...extra });
+  const run = async (over = {}, read = { highlights: [entry('a')], flashcards: [1], tags: ['t'] }) => {
+    const sent = {};
+    const { metadata, saved } = await saveText({
+      path: 'a.md', body: 'new', marks: [['a', mark()]], base: { body: 'old', norm: 'old', etag: 'e1.s1' }, shown: [entry('a')],
+      saveDocument: async (path, text, transform) => {
+        Object.assign(sent, { path, ...text, metadata: transform(read) });
+        return { etag: 'e2.s2', metadata: sent.metadata };
+      },
+      ...over,
     });
-    assert.deepEqual(draftOf(draft, null), { body: 'mine', etag: 'old.s', metadata: {} });
+    return { sent, metadata, saved };
+  };
+
+  test('a failed save is an error', async () => {
+    await assert.rejects(run({ saveDocument: async () => { throw new Error('offline'); } }), /offline/);
+  });
+
+  test('a save that changes no highlight leaves the sidecar as it is', async () => {
+    const read = { highlights: [entry('a', { color: 'blue' }), entry('theirs')], flashcards: [1] };
+    assert.deepEqual((await run({}, read)).sent.metadata, read);
+  });
+
+  test('a highlight that someone else recolored keeps that color', async () => {
+    const { sent } = await run({ marks: [['a', mark()], ['n', mark()]] }, { highlights: [entry('a', { color: 'blue' })] });
+    assert.deepEqual(sent.metadata.highlights.map((h) => [h.id, h.color]), [['a', 'blue'], ['n', 'amber']]);
+  });
+
+  test('a save removes a highlight that this editor showed and no longer shows', async () => {
+    assert.deepEqual((await run({ marks: [] }, { highlights: [entry('a'), entry('theirs')] })).sent.metadata.highlights, [entry('theirs')]);
+  });
+
+  test('a highlight that the editor could not paint stays', async () => {
+    const read = { highlights: [entry('a'), entry('lost')] };
+    assert.deepEqual((await run({}, read)).sent.metadata, read);
+  });
+
+  test('the cards that go with a highlight go in the same save', async () => {
+    assert.deepEqual((await run({ marks: [], transform: (m) => ({ ...m, flashcards: [] }) })).sent.metadata, { highlights: [], flashcards: [], tags: ['t'] });
+  });
+
+  test('the next save starts from this one', async () => {
+    const { sent, saved } = await run({ marks: [['a', mark({ color: 'green' })]] });
+    assert.deepEqual([sent.base.body, sent.base.etag], ['old', 'e1.s1']);
+    assert.deepEqual(saved.base, { body: 'new', norm: 'new', etag: 'e2.s2' });
+    assert.equal(saved.shown[0].color, 'green');
+  });
+});
+
+describe('what an editor shows after a load, a restored draft or a merge', () => {
+  const entry = (id, extra = {}) => ({ id, color: 'amber', text: 'cat', ...extra });
+  const marksOf = (...list) => list.map(({ id, color, text }) => [id, { color, text }]);
+  const all = (list) => new Set(list.map((h) => h.id));
+
+  test('a load shows what the server has, and claims only what it could paint', () => {
+    const fresh = [entry('a'), entry('lost')];
+    const { paint, baseline } = rebaseHighlights([], [], fresh);
+    assert.deepEqual(paint, fresh);
+    assert.deepEqual(baseline(new Set(['a'])), [entry('a')]);
+  });
+
+  test('a draft shows its new highlight, hides the one it removed, and shows the ones added since', () => {
+    const shown = [entry('a'), entry('gone')];
+    const { paint, baseline } = rebaseHighlights(shown, marksOf(entry('a'), entry('mine')), [entry('a'), entry('gone'), entry('theirs')]);
+    assert.deepEqual(ids(paint), ['a', 'theirs', 'mine']);
+    assert.deepEqual(ids(baseline(all(paint))).sort(), ['a', 'gone', 'theirs']);
+  });
+
+  test('a color that someone else changed since is not an edit of mine', () => {
+    const { paint, baseline } = rebaseHighlights([entry('a')], marksOf(entry('a')), [entry('a', { color: 'blue' })]);
+    assert.equal(paint[0].color, 'blue');
+    assert.deepEqual(baseline(all(paint)), [entry('a', { color: 'blue' })]);
+  });
+
+  test('a color that I changed stays an edit of mine', () => {
+    const { paint, baseline } = rebaseHighlights([entry('a')], marksOf(entry('a', { color: 'green' })), [entry('a', { color: 'blue' })]);
+    assert.equal(paint[0].color, 'green');
+    assert.equal(baseline(all(paint))[0].color, 'amber');
+  });
+
+  test('a highlight that someone else removed, or that cannot be painted, is not a removal of mine', () => {
+    const { paint, baseline } = rebaseHighlights([entry('a'), entry('b')], marksOf(entry('a'), entry('b')), [entry('b')]);
+    assert.deepEqual(ids(paint), ['b']);
+    assert.deepEqual(baseline(new Set()), []);
+  });
+});
+
+describe('my own save that lost its answer', () => {
+  const base = () => ({ body: 'old', norm: 'old', etag: 'e1.s1' });
+  const send = async (b, body) => saveText({
+    path: 'a.md', body, marks: [['a', { color: 'amber', text: 'x' }]], base: b, shown: [],
+    saveDocument: async () => { throw new Error('connection lost'); },
+  }).catch(() => {});
+
+  test('becomes the base of the next save', async () => {
+    const b = base();
+    await send(b, 'old one');
+    await send(b, 'old one two');
+    const own = ownSave(b, { content: 'old one', etag: 'e2.s2' });
+    assert.deepEqual(own.base, { body: 'old one', norm: 'old one', etag: 'e2.s2' });
+    assert.deepEqual(ids(own.shown), ['a']);
+    assert.equal(ownSave(b, { content: 'old one two', etag: 'e3.s3' }).base.body, 'old one two');
+  });
+
+  test('is not taken from a text that someone else wrote', async () => {
+    const b = base();
+    assert.equal(ownSave(b, { content: 'old', etag: 'e2.s2' }), null);
+    await send(b, 'old one');
+    assert.equal(ownSave(b, { content: 'theirs', etag: 'e2.s2' }), null);
+  });
+
+  test('is forgotten after a save that works', async () => {
+    const b = base();
+    await send(b, 'old one');
+    const { saved } = await saveText({ path: 'a.md', body: 'new', marks: [], base: b, shown: [], saveDocument: async () => ({ etag: 'e5', metadata: {} }) });
+    assert.equal(ownSave(saved.base, { content: 'old one', etag: 'e6' }), null);
   });
 });
 
 describe('settling a draft', () => {
-  const drafts = () => new Map([['a.md', { content: 'typed more', etag: 'e1' }]]);
+  const draft = { content: 'typed more', marks: [['a', { color: 'amber' }]], base: 1, shown: 1 };
+  const drafts = () => new Map([['a.md', draft]]);
+  const saved = { body: 'typed more', marks: [['a', { color: 'amber' }]], base: 2, shown: 2 };
 
   test('a draft equal to what was saved goes away', () => {
-    assert.equal(settleDraft(drafts(), 'a.md', 'typed more', 'e2').has('a.md'), false);
+    assert.equal(settleDraft(drafts(), 'a.md', saved).has('a.md'), false);
   });
 
   test('text typed during the save stays, based on the version that the save made', () => {
-    assert.deepEqual(settleDraft(drafts(), 'a.md', 'typed', 'e2').get('a.md'), { content: 'typed more', etag: 'e2' });
+    assert.deepEqual(settleDraft(drafts(), 'a.md', { ...saved, body: 'typed' }).get('a.md'), { ...draft, base: 2, shown: 2 });
+  });
+
+  test('a highlight made during the save stays', () => {
+    assert.deepEqual(settleDraft(drafts(), 'a.md', { ...saved, marks: [] }).get('a.md'), { ...draft, base: 2, shown: 2 });
   });
 });
 
@@ -266,6 +340,14 @@ describe('sidecar requests', () => {
     await readFile(path);
     assert.deepEqual(ids((await mergeMetadata(path, add('mine'))).highlights), ['theirs', 'mine']);
     assert.deepEqual(methods(), ['GET', 'PATCH', 'GET']);
+  });
+
+  test('a save that the server made is a success, even when the read after it fails', async () => {
+    answer(opened({ tags: ['a'] }), reply(200, { ok: true, etag: '-.s9' }), reply(502, { error: 'Bad gateway' }), sidecarReply({ tags: ['a', 't'] }, '-.s9'), saved('-.s10'));
+    await readFile(path);
+    assert.deepEqual(await mergeMetadata(path, add('mine')), { tags: ['a'], highlights: [hl('mine')] });
+    await mergeMetadata(path, add('next'));
+    assert.deepEqual(methods(), ['GET', 'PATCH', 'GET', 'GET', 'PATCH']);
   });
 
   test('a conflict on one item is an error, and the next try starts from the server', async () => {
