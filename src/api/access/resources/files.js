@@ -135,11 +135,28 @@ export function exists(relPath) {
     }
 }
 
+const RENAME_WAITS_MS = [10, 20, 40, 80, 160, 320, 640];
+const LOCKED = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+/** Windows refuses a rename while another program, such as a sync client or a virus scanner, has the file open. Wait and try again. */
+function _rename(from, to) {
+    for (const wait of RENAME_WAITS_MS) {
+        try {
+            fs.renameSync(from, to);
+            return;
+        } catch (err) {
+            if (process.platform !== 'win32' || !LOCKED.has(err.code)) throw err;
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
+        }
+    }
+    fs.renameSync(from, to);
+}
+
 function _atomicWrite(absPath, data, options) {
     const tmp = `${absPath}.tmp-${process.pid}-${Date.now()}`;
     try {
         fs.writeFileSync(tmp, data, options);
-        fs.renameSync(tmp, absPath);
+        _rename(tmp, absPath);
     } catch (err) {
         fs.rmSync(tmp, { force: true });
         throw err;
@@ -410,13 +427,13 @@ export function rename(relPath, newName, isFolder = false) {
     if (exists(newRel)) throw new Error("Target already exists in destination folder");
 
     try {
-        fs.renameSync(oldPath, newPath);
+        _rename(oldPath, newPath);
 
         if (!isFolder) {
             const oldMeta = `${oldPath}.flashback`;
             const newMeta = `${newPath}.flashback`;
             if (fs.existsSync(oldMeta)) {
-                fs.renameSync(oldMeta, newMeta);
+                _rename(oldMeta, newMeta);
             } else {
                 const meta = getMetadata(newRel, false) || newFileMetadata();
                 meta.name = newName;
@@ -451,13 +468,13 @@ export function move(relPath, newRelPath, isFolder = false) {
         const destParent = path.dirname(newPath);
         if (!fs.existsSync(destParent)) fs.mkdirSync(destParent, { recursive: true });
 
-        fs.renameSync(oldPath, newPath);
+        _rename(oldPath, newPath);
 
         if (!isFolder) {
             const oldMeta = `${oldPath}.flashback`;
             const newMeta = `${newPath}.flashback`;
             if (fs.existsSync(oldMeta)) {
-                fs.renameSync(oldMeta, newMeta);
+                _rename(oldMeta, newMeta);
             }
         }
     } catch (err) {
