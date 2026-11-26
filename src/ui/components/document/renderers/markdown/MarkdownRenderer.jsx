@@ -5,7 +5,7 @@ import Link from '@tiptap/extension-link';
 import { mergeAttributes } from '@tiptap/core';
 import Typography from '@tiptap/extension-typography';
 import { Markdown } from 'tiptap-markdown';
-import { ThemedHighlight, reconcileHighlights, applyMissingHighlights } from '../highlights';
+import { ThemedHighlight, collectMarks, applyMissingHighlights } from '../highlights';
 import { useHighlightableRenderer } from '../useHighlightableRenderer';
 import ConflictBanner from '../../../base/ConflictBanner';
 import { getDocumentByHash } from '../../../../api/documents';
@@ -62,7 +62,7 @@ export default function MarkdownRenderer({ onNavigate, initialProgress, onProgre
     editorClass: 'tiptap-editor',
     serialize,
     loadContent,
-    reconcile: reconcileHighlights,
+    collect: collectMarks,
   });
 
   useScrollProgress({

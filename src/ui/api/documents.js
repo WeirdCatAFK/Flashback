@@ -80,10 +80,14 @@ async function withPatch(path, patch, whole) {
   return saved;
 }
 
-/** The sidecar after a save. Without a fix, someone else changed it too, so this reads it again. */
+/** The sidecar after a save. Without a fix, someone else changed it too, so this reads it again. The save itself succeeded, so a failed read is no error. */
 async function settled(path, base, ops, { etag, fix }, isFolder = false) {
-  if (!fix) return (await fetchSidecar(path, isFolder)).metadata;
-  const metadata = applyOps(applyOps(base.metadata, ops).next, fix).next;
+  const mine = applyOps(base.metadata, ops).next;
+  if (!fix) {
+    forget(path);
+    return fetchSidecar(path, isFolder).then((read) => read.metadata, () => mine);
+  }
+  const metadata = applyOps(mine, fix).next;
   if (!isFolder) remember(path, metadata, etag);
   return metadata;
 }

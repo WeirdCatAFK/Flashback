@@ -2,7 +2,7 @@ import { EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
   ThemedHighlight,
-  highlightsFromText,
+  collectTextMarks,
   applyHighlightsToText,
 } from '../highlights';
 import { useHighlightableRenderer } from '../useHighlightableRenderer';
@@ -59,7 +59,7 @@ export default function TextRenderer({ initialProgress, onProgress, progressRef,
     editorClass: 'text-tiptap',
     serialize,
     loadContent,
-    reconcile: highlightsFromText,
+    collect: collectTextMarks,
   });
 
   useScrollProgress({

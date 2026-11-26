@@ -2,7 +2,7 @@
 const LISTS = { highlights: 'id', flashcards: 'globalHash' };
 const SETS = ['tags', 'excludedTags'];
 const KEYS = new Set(Object.values(LISTS));
-const NEVER_CONFLICTS = new Set(['updatedAt']);
+const NEVER_CONFLICTS = new Set(['createdAt', 'updatedAt']);
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (object, name) => (Object.hasOwn(object, name) ? object[name] : undefined);
@@ -114,8 +114,8 @@ export function applyOps(sidecar, ops) {
     const key = op.op === 'insert' ? op.item[LISTS[list]] : op.key;
     const current = items.get(key);
     if (op.op === 'insert') {
-      if (current && !same(current, op.item)) conflicts.push({ list, key });
-      else items.set(key, op.item);
+      if (!current) items.set(key, op.item);
+      else if (changedFields(current, op.item).some(({ name }) => !NEVER_CONFLICTS.has(name))) conflicts.push({ list, key });
       return;
     }
     if (!current) {

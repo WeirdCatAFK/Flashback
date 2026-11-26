@@ -142,7 +142,7 @@ export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
       [],
     ),
     handleDraftSaved: useCallback(
-      (path, body, etag) => setDrafts((map) => settleDraft(map, path, body, etag)),
+      (path, saved) => setDrafts((map) => settleDraft(map, path, saved)),
       [],
     ),
     handleHighlightsChange: useCallback(

@@ -7,7 +7,8 @@ function editOf(before, after) {
   return { after, changed };
 }
 
-function diffHighlights(before, after) {
+/** The change from before to after, as a function on any list, or null when nothing changed. */
+export function diffHighlights(before, after) {
   const was = new Map(before.map((h) => [h.id, h]));
   const kept = new Set(after.map((h) => h.id));
   const removed = new Set(before.filter((h) => !kept.has(h.id)).map((h) => h.id));

@@ -662,15 +662,17 @@ function _refuse(status, message, extra = {}) {
 
 const _sidecarHalf = (etag) => etag?.split('.')[1] ?? '-';
 
-/** Reads the sidecar that the ops change. A sidecar that cannot be parsed is an error, because a write would erase it. */
-function _preparePatch(relativePath, { base, ops, isFolder = false }) {
+function _checkPatch(relativePath, { base, ops, isFolder = false }) {
     const shapeError = base != null && typeof base !== 'string' ? 'base must be a string' : checkOps(ops);
     if (shapeError) _refuse(400, shapeError);
 
     const abs = Files.safePath(relativePath);
     const stat = fs.statSync(abs, { throwIfNoEntry: false });
     if (!stat || stat.isDirectory() !== isFolder) _refuse(404, `Document not found: ${relativePath}`);
+}
 
+/** Reads the sidecar that the ops change. A sidecar that cannot be parsed is an error, because a write would erase it. */
+function _preparePatch(relativePath, { base, ops, isFolder = false }) {
     const onDisk = Files.getMetadata(relativePath, isFolder);
     const current = Files.etag(relativePath, isFolder);
     if (!onDisk && _sidecarHalf(current) !== '-') {
@@ -692,6 +694,7 @@ function _patchResult(relativePath, { applied, exact }, isFolder = false) {
 
 export async function patchMetadata(relativePath, { base, ops, isFolder = false }) {
     return await withDocument(relativePath, async () => {
+        _checkPatch(relativePath, { base, ops, isFolder });
         const patch = _preparePatch(relativePath, { base, ops, isFolder });
         if (ops.length) await _updateMetadataLocked(relativePath, patch.next, isFolder);
         return _patchResult(relativePath, patch, isFolder);
@@ -700,8 +703,9 @@ export async function patchMetadata(relativePath, { base, ops, isFolder = false 
 
 export async function patchFile(relativePath, { base, splice, content, ops }) {
     return await withDocument(relativePath, async () => {
-        const patch = _preparePatch(relativePath, { base, ops });
+        _checkPatch(relativePath, { base, ops });
         const body = _patchedBody(relativePath, { base, splice, content });
+        const patch = _preparePatch(relativePath, { base, ops });
         if (ops.length || body !== undefined) {
             _preserveIdentity(patch.next, Files.getMetadata(relativePath));
             await _updateFileLocked(relativePath, body, ops.length ? patch.next : undefined);

@@ -54,10 +54,11 @@ export function setOrDelete(map, path, value) {
 }
 
 /** A draft that changed during its own save stays, and its next save starts from the version that this save made. */
-export function settleDraft(map, path, body, etag) {
+export function settleDraft(map, path, { body, marks, base, shown }) {
   const draft = map.get(path);
   if (!draft) return map;
-  return setOrDelete(map, path, draft.content === body ? undefined : { ...draft, etag });
+  const settled = draft.content === body && JSON.stringify(draft.marks) === JSON.stringify(marks);
+  return setOrDelete(map, path, settled ? undefined : { ...draft, base, shown });
 }
 
 export function barProgressFor(shown, live) {

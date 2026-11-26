@@ -1,19 +1,11 @@
 import Highlight from '@tiptap/extension-highlight';
-
-const TEXT_SNAPSHOT_LIMIT = 240;
+import { locateQuote } from './highlightAnchors.js';
 
 function generateHighlightId() {
   const rand = (typeof crypto !== 'undefined' && crypto.getRandomValues)
     ? crypto.getRandomValues(new Uint32Array(2))
     : [Math.floor(Math.random() * 2 ** 32), Math.floor(Math.random() * 2 ** 32)];
   return 'h_' + (rand[0].toString(36) + rand[1].toString(36)).slice(0, 9);
-}
-
-function snapshot(text) {
-  const trimmed = (text ?? '').trim();
-  return trimmed.length > TEXT_SNAPSHOT_LIMIT
-    ? trimmed.slice(0, TEXT_SNAPSHOT_LIMIT - 1) + '…'
-    : trimmed;
 }
 
 export const ThemedHighlight = Highlight.extend({
@@ -106,47 +98,8 @@ export function createHighlightCommands(editor) {
   };
 }
 
-function mergeRegistry(current, existing = []) {
-  const now = new Date().toISOString();
-  const next = [];
-  const seen = new Set();
-  const removed = [];
-
-  for (const entry of existing) {
-    if (!entry?.id) continue;
-    if (current.has(entry.id)) {
-      const live = current.get(entry.id);
-      next.push({
-        ...entry,
-        ...live,
-        color: live.color ?? entry.color ?? null,
-        text: snapshot(live.text),
-        updatedAt: now,
-      });
-      seen.add(entry.id);
-    } else {
-      removed.push(entry);
-    }
-  }
-
-  for (const [id, live] of current) {
-    if (seen.has(id)) continue;
-    next.push({
-      id,
-      ...live,
-      color: live.color ?? null,
-      text: snapshot(live.text),
-      createdAt: now,
-      updatedAt: now,
-      cardHashes: [],
-      refIds: [],
-    });
-  }
-
-  return { highlights: next, removed };
-}
-
-function collectMarks(editor) {
+/** The marks that the editor shows, by highlight id. */
+export function collectMarks(editor) {
   const out = new Map();
   const root = editor?.view?.dom;
   if (!root) return out;
@@ -161,10 +114,6 @@ function collectMarks(editor) {
     }
   });
   return out;
-}
-
-export function reconcileHighlights(editor, existing = []) {
-  return mergeRegistry(collectMarks(editor), existing);
 }
 
 function plainText(editor) {
@@ -195,7 +144,8 @@ function charToPM(segments, offset) {
   return null;
 }
 
-export function highlightsFromText(editor, existing = []) {
+/** The marks of a plain text, with their offsets. */
+export function collectTextMarks(editor) {
   const current = new Map();
   let charPos = 0;
   editor.state.doc.forEach((block, _pos, index) => {
@@ -224,7 +174,7 @@ export function highlightsFromText(editor, existing = []) {
       }
     });
   });
-  return mergeRegistry(current, existing);
+  return current;
 }
 
 export function applyHighlightsToText(editor, highlights = []) {
@@ -237,17 +187,10 @@ export function applyHighlightsToText(editor, highlights = []) {
   let tr = editor.state.tr;
   let changed = false;
   for (const h of highlights) {
-    let { start, end } = h;
-    if (typeof start !== 'number' || typeof end !== 'number') continue;
-    const quote = h.text ?? '';
-    if (quote && fullText.slice(start, end) !== quote) {
-      const found = fullText.indexOf(quote);
-      if (found === -1) continue;
-      start = found;
-      end = found + quote.length;
-    }
-    const from = charToPM(segments, start);
-    const to = charToPM(segments, end);
+    const found = locateQuote(fullText, h);
+    if (!found) continue;
+    const from = charToPM(segments, found.start);
+    const to = charToPM(segments, found.end);
     if (from == null || to == null || to <= from) continue;
     tr = tr.addMark(from, to, markType.create({ id: h.id, color: h.color }));
     changed = true;
