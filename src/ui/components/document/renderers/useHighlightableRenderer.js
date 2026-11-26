@@ -6,6 +6,7 @@ import { createHighlightCommands } from './highlights';
 import { mergeRegistry } from './highlightAnchors.js';
 import { mergeText } from './mergeText.js';
 import { saveText, ownSave, rebaseHighlights } from './textSave.js';
+import { loadWithoutHistory } from './editorLoad.js';
 
 const MAX_SAVE_ATTEMPTS = 3;
 
@@ -95,7 +96,7 @@ export function useHighlightableRenderer({
   /** Shows a text with the highlights of the server, plus the edits that a draft made to them. */
   const show = (content, metadata, { shown = [], marks = [] } = {}) => {
     const { paint, baseline } = rebaseHighlights(shown, marks, metadata.highlights ?? []);
-    whileLoading(() => loadContentRef.current(editor, content, { ...metadata, highlights: paint }));
+    whileLoading(() => loadWithoutHistory(editor, () => loadContentRef.current(editor, content, { ...metadata, highlights: paint })));
     shownRef.current = baseline(new Set(collect(editor).keys()));
     return paint;
   };
