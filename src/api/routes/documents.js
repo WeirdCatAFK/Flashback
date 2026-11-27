@@ -1,18 +1,15 @@
 import { Router } from "express";
 import multer from "multer";
-import os from "os";
 import path from "path";
 import fs from "fs/promises";
-import crypto from "crypto";
 import * as Documents from '../access/modules/documents.js';
 import * as Decks from '../access/modules/decks.js';
 import { cleanTagName } from "../../shared/tagNames.js";
 import { MAX_COVER_BYTES } from "../../shared/covers.js";
 import { ETAG_HEADER } from "../../shared/etag.js";
+import { singleFile } from "./fileUpload.js";
 
 const router = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fieldNestingDepth: 0 } });
-
 const norm = (p) => (p ? path.normalize(p) : p);
 
 const isEditableBody = (relPath) => Documents.EDITABLE_BODY_EXTENSIONS.has(path.extname(relPath).toLowerCase());
@@ -339,12 +336,12 @@ router.post(
 
 router.post(
   "/import",
-  upload.single("file"),
+  singleFile(),
   catchError(async (req, res) => {
     const { name, parentPath = "" } = req.body;
     if (!req.file || !name)
       return res.status(400).json({ error: "file and name required" });
-    await Documents.importFile(name, norm(parentPath), req.file.buffer, {});
+    await Documents.importFile(name, norm(parentPath), await fs.readFile(req.file.path), {});
     res.status(201).json({ ok: true });
   }),
 );
@@ -411,68 +408,22 @@ router.post(
 
 router.post(
   "/import/zip",
-  upload.single("file"),
+  singleFile(),
   catchError(async (req, res) => {
     if (!req.file) return res.status(400).json({ error: "file required" });
-    const targetPath = norm(req.body.targetPath ?? "");
-    const tempPath = path.join(
-      os.tmpdir(),
-      `flashback_${crypto.randomUUID()}_import.zip`,
-    );
-    await fs.writeFile(tempPath, req.file.buffer);
-    try {
-      const { default: AdmZip } = await import("adm-zip");
-      const zip = new AdmZip(tempPath);
-      let isAnki = false;
-      let isObsidian = false;
-      let isFlashback = false;
-
-      const entries = zip.getEntries();
-      for (const entry of entries) {
-        const name = entry.entryName.toLowerCase();
-        if (name.includes("collection.anki2") || name.includes("collection.anki21")) {
-          isAnki = true;
-          break;
-        }
-        if (name.includes(".flashback")) {
-          isFlashback = true;
-        }
-      }
-
-      if (isAnki) {
-        const AnkiImport = await import('../access/modules/ankiImport.js');
-        const report = await AnkiImport.analyze(req.file.buffer);
-        return res.status(200).json({ ...report, needsMapping: true });
-      }
-
-      if (!isFlashback) {
-        const hasMd = entries.some(e => e.entryName.toLowerCase().endsWith(".md"));
-        if (hasMd) {
-          isObsidian = true;
-        }
-      }
-
-      if (isObsidian) {
-        const ObsidianImport = await import('../access/modules/obsidianImport.js');
-        const result = await ObsidianImport.importVault(req.file.buffer, targetPath);
-        return res.status(201).json(result);
-      }
-
-      await Documents.processZipPackage(tempPath, targetPath);
-      res.status(201).json({ ok: true });
-    } finally {
-      await fs.rm(tempPath, { force: true });
-    }
+    const Imports = await import('../access/modules/imports.js');
+    const result = await Imports.importPackage(req.file.path, norm(req.body.targetPath ?? ""));
+    res.status(result.needsMapping ? 200 : 201).json(result);
   }),
 );
 
 router.post(
   "/import/anki/analyze",
-  upload.single("file"),
+  singleFile(),
   catchError(async (req, res) => {
     if (!req.file) return res.status(400).json({ error: "file required" });
     const AnkiImport = await import('../access/modules/ankiImport.js');
-    res.status(200).json(await AnkiImport.analyze(req.file.buffer));
+    res.status(200).json(await AnkiImport.analyze(req.file.path));
   }),
 );
 
@@ -492,7 +443,7 @@ router.get(
 
 router.post(
   "/import/anki",
-  upload.single("file"),
+  singleFile(),
   catchError(async (req, res) => {
     const sessionId = req.body.sessionId || null;
     if (!req.file && !sessionId) return res.status(400).json({ error: "file or sessionId required" });
@@ -508,19 +459,19 @@ router.post(
     }
 
     const AnkiImport = await import('../access/modules/ankiImport.js');
-    const result = await AnkiImport.importApkg(req.file?.buffer ?? null, targetPath, mapping, sessionId);
+    const result = await AnkiImport.importApkg(req.file?.path ?? null, targetPath, mapping, sessionId);
     res.status(201).json(result);
   }),
 );
 
 router.post(
   "/import/obsidian",
-  upload.single("file"),
+  singleFile(),
   catchError(async (req, res) => {
     if (!req.file) return res.status(400).json({ error: "file required" });
     const targetPath = norm(req.body.targetPath ?? "");
     const ObsidianImport = await import('../access/modules/obsidianImport.js');
-    const result = await ObsidianImport.importVault(req.file.buffer, targetPath);
+    const result = await ObsidianImport.importVault(req.file.path, targetPath);
     res.status(201).json(result);
   }),
 );

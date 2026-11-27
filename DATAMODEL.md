@@ -35,6 +35,7 @@ A vault is a named directory. `config.json` lists the vaults in `vaults[]` and n
       _categories.json      the categories
     {vaultName}.db          derived index
     progress.db             progress store
+    uploads/                chunks of unfinished imports, deleted after 24 hours
 ```
 
 A vault is always a direct child of `baseDir` or of its custom path. There is no `vaults/` container. `RESERVED_NAMES` in `src/shared/vaultName.js` lists the names that a vault cannot take.

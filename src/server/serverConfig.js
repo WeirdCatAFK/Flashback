@@ -72,6 +72,14 @@ export function applyServerConfig() {
         merged.storageLimit = storageLimit;
     }
 
+    const maxUpload = env('FLASHBACK_MAX_UPLOAD');
+    if (maxUpload !== undefined) {
+        if (parseSize(maxUpload) === null) {
+            throw new Error(`FLASHBACK_MAX_UPLOAD is not a size: "${maxUpload}". Use a byte count or a suffix, e.g. 2GB or 500MB.`);
+        }
+        merged.maxUpload = maxUpload;
+    }
+
     const maxAccounts = env('FLASHBACK_MAX_ACCOUNTS');
     if (maxAccounts !== undefined) {
         const parsed = Number(maxAccounts);

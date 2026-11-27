@@ -17,17 +17,16 @@ function isTemplaterPlaceholderLine(line) {
     return !!bracketContent && TEMPLATER_CORE_VARS.has(bracketContent);
 }
 
-export async function importVault(fileBuffer, targetRelPath = "") {
+/** Imports an Obsidian vault from a zip, given as a buffer or as a file path. */
+export async function importVault(source, targetRelPath = "") {
     console.log(`Importing Obsidian vault into ${targetRelPath}`);
     const tempId = crypto.randomUUID();
     const tempRoot = path.join(os.tmpdir(), 'flashback_obsidian_imports', tempId);
-    const tempZipPath = path.join(tempRoot, 'vault.zip');
 
     fs.mkdirSync(tempRoot, { recursive: true });
-    fs.writeFileSync(tempZipPath, fileBuffer);
 
     try {
-        const zip = new AdmZip(tempZipPath);
+        const zip = new AdmZip(source);
         zip.extractAllTo(tempRoot, true);
 
         let vaultRoot = tempRoot;

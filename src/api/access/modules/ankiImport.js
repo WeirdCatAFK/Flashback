@@ -196,7 +196,8 @@ function _sweepSessions() {
     }
 }
 
-export async function analyze(fileBuffer) {
+/** Reads an Anki package, given as a buffer or as a file path, and reports what a mapping needs. */
+export async function analyze(source) {
     _sweepSessions();
 
     const sessionId = crypto.randomUUID();
@@ -204,7 +205,7 @@ export async function analyze(fileBuffer) {
     let ankiDb = null;
 
     try {
-        const pkg = openPackage(fileBuffer, tempRoot);
+        const pkg = openPackage(source, tempRoot);
         fs.writeFileSync(path.join(tempRoot, SESSION_MARKER), JSON.stringify(pkg));
 
         ankiDb = new BetterSQLite(pkg.collectionPath, { readonly: true });
@@ -343,7 +344,7 @@ async function _applyMapping(primaryCard, model, mapping, ctx) {
     };
 }
 
-export async function importApkg(fileBuffer, targetRelPath = "", mapping = null, sessionId = null) {
+export async function importApkg(source, targetRelPath = "", mapping = null, sessionId = null) {
     console.log(
         'Importing Anki package into standalone decks' +
         (targetRelPath ? ` (ignoring requested target "${targetRelPath}")` : '')
@@ -359,8 +360,8 @@ export async function importApkg(fileBuffer, targetRelPath = "", mapping = null,
         if (reuseSession) {
             pkg = _reopenSession(tempRoot);
         } else {
-            if (!fileBuffer) throw new Error('Anki import needs either a file or a valid session id.');
-            pkg = openPackage(fileBuffer, tempRoot);
+            if (!source) throw new Error('Anki import needs either a file or a valid session id.');
+            pkg = openPackage(source, tempRoot);
         }
 
         ankiDb = new BetterSQLite(pkg.collectionPath, { readonly: true });

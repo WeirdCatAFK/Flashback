@@ -13,6 +13,7 @@ import * as Highlights from './access/modules/highlights.js';
 import * as Diary from './access/modules/diary.js';
 import * as Categories from './access/modules/categories.js';
 import storage from "./access/primitives/storage.js";
+import * as Uploads from './access/modules/uploads.js';
 
 let switching = false;
 
@@ -25,6 +26,7 @@ async function resetVaultScopedCaches() {
     await CardHealth.onVaultOpened();
     await McpReader.onVaultOpened();
     storage.onVaultOpened();
+    Uploads.onVaultOpened();
 }
 
 async function ensureVaultDirs() {
@@ -90,6 +92,7 @@ export async function switchVault(entry) {
 
     switching = true;
     try {
+        await Uploads.whenIdle();
         await sealEmitter.quiesce();
         closeDatabase();
 
@@ -111,6 +114,7 @@ export async function switchVault(entry) {
 }
 
 export async function releaseVault() {
+    await Uploads.whenIdle();
     await sealEmitter.quiesce();
     closeDatabase();
 }

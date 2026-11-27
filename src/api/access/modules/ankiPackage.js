@@ -127,9 +127,9 @@ function readMediaMap(tempRoot) {
     }
 }
 
-export function openPackage(buffer, tempRoot) {
+export function openPackage(source, tempRoot) {
     fs.mkdirSync(tempRoot, { recursive: true });
-    new AdmZip(buffer).extractAllTo(tempRoot, true);
+    new AdmZip(source).extractAllTo(tempRoot, true);
 
     let version = 0;
     const metaPath = path.join(tempRoot, 'meta');

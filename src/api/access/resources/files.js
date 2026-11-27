@@ -142,7 +142,7 @@ const RENAME_WAITS_MS = [10, 20, 40, 80, 160, 320, 640];
 const LOCKED = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
 /** Windows refuses a rename while another program, such as a sync client or a virus scanner, has the file open. Wait and try again. */
-function _rename(from, to) {
+export function renameWithRetry(from, to) {
     for (const wait of RENAME_WAITS_MS) {
         try {
             fs.renameSync(from, to);
@@ -159,7 +159,7 @@ function _atomicWrite(absPath, data, options) {
     const tmp = `${absPath}.tmp-${process.pid}-${Date.now()}`;
     try {
         fs.writeFileSync(tmp, data, options);
-        _rename(tmp, absPath);
+        renameWithRetry(tmp, absPath);
     } catch (err) {
         fs.rmSync(tmp, { force: true });
         throw err;
@@ -430,13 +430,13 @@ export function rename(relPath, newName, isFolder = false) {
     if (exists(newRel)) throw new Error("Target already exists in destination folder");
 
     try {
-        _rename(oldPath, newPath);
+        renameWithRetry(oldPath, newPath);
 
         if (!isFolder) {
             const oldMeta = `${oldPath}.flashback`;
             const newMeta = `${newPath}.flashback`;
             if (fs.existsSync(oldMeta)) {
-                _rename(oldMeta, newMeta);
+                renameWithRetry(oldMeta, newMeta);
             } else {
                 const meta = getMetadata(newRel, false) || newFileMetadata();
                 meta.name = newName;
@@ -471,13 +471,13 @@ export function move(relPath, newRelPath, isFolder = false) {
         const destParent = path.dirname(newPath);
         if (!fs.existsSync(destParent)) fs.mkdirSync(destParent, { recursive: true });
 
-        _rename(oldPath, newPath);
+        renameWithRetry(oldPath, newPath);
 
         if (!isFolder) {
             const oldMeta = `${oldPath}.flashback`;
             const newMeta = `${newPath}.flashback`;
             if (fs.existsSync(oldMeta)) {
-                _rename(oldMeta, newMeta);
+                renameWithRetry(oldMeta, newMeta);
             }
         }
     } catch (err) {

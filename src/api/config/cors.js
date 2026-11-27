@@ -12,6 +12,7 @@ const ALLOWED_HEADERS = [
     'Accept',
     'Authorization',
     'X-Flashback-Client',
+    'X-Flashback-Chunk-Sha256',
 ].join(', ');
 
 const ALLOWED_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';

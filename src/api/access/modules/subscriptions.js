@@ -9,18 +9,17 @@ import * as folderRows from '../resources/db/folders.js';
 import * as subscriptionRows from '../resources/db/subscriptions.js';
 import * as Files from '../resources/files.js';
 
-export async function importIssue(magazineId, issueData, targetRelPath) {
+/** Imports an issue from a zip, given as a buffer or as a file path. */
+export async function importIssue(magazineId, source, targetRelPath) {
     console.log(`Importing issue from ${magazineId} into ${targetRelPath}`);
 
     const tempRoot = path.join(os.tmpdir(), 'flashback_imports', crypto.randomUUID());
-    const tempIssuePath = path.join(tempRoot, 'issue.zip');
     const processedPaths = new Set();
 
     try {
         await fs.mkdir(tempRoot, { recursive: true });
-        await fs.writeFile(tempIssuePath, issueData);
 
-        const zip = new AdmZip(tempIssuePath);
+        const zip = new AdmZip(source);
         const entry = zip.getEntries()[0];
         const issueFolderName = entry.entryName.split('/')[0];
         const importRootPath = path.join(tempRoot, issueFolderName);

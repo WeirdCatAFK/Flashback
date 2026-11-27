@@ -72,6 +72,8 @@ export const PERMISSIONS = {
 
     remotes: [["*", "*", AUTHOR]],
 
+    uploads: [["*", "*", READER]],
+
     accounts: [
         ["GET", "/", ADMIN],
         ["POST", "/", ADMIN],

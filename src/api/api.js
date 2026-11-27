@@ -19,6 +19,7 @@ import vaultRouter from './routes/vault.js';
 import remotesRouter from './routes/remotes.js';
 import identityRouter from './routes/identity.js';
 import accountsRouter from './routes/accounts.js';
+import uploadsRouter from './routes/uploads.js';
 import { authenticate } from './auth/authenticate.js';
 import { guard } from './auth/permissions.js';
 import { statusForError } from './httpErrors.js';
@@ -48,6 +49,7 @@ export const ROUTERS = {
   remotes: remotesRouter,
   identity: identityRouter,
   accounts: accountsRouter,
+  uploads: uploadsRouter,
 };
 
 /** On Windows, localhost resolves to ::1 first, which would refuse a client that connects to 127.0.0.1. */
