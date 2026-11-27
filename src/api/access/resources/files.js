@@ -17,6 +17,9 @@ const BINARY_EXTENSIONS = new Set([
 
 export const EDITABLE_BODY_EXTENSIONS = new Set([".md", ".markdown", ".txt", ".text"]);
 
+/** The bytes that the encoding guess reads, the same sample that reading a file uses. */
+const ENCODING_SAMPLE_BYTES = 64 * 1024;
+
 function stampedBy() {
     return currentAuthorString(getAuthorString);
 }
@@ -582,7 +585,7 @@ export function updateFile(relPath, content, metadata, encoding = "utf-8") {
         }
 
         if (isBuffer) {
-            const detected = chardet.detect(content);
+            const detected = chardet.detect(content.subarray(0, ENCODING_SAMPLE_BYTES));
             encoding = (detected && iconv.encodingExists(detected)) ? detected : 'binary';
             _atomicWrite(filePath, content);
         } else if (content != null) {
@@ -728,7 +731,7 @@ export function readFile(anyPath) {
     try {
         const size = fs.statSync(filePath).size;
 
-        let encoding = chardet.detectFileSync ? chardet.detectFileSync(filePath, { sampleSize: 64 * 1024 }) : null;
+        let encoding = chardet.detectFileSync ? chardet.detectFileSync(filePath, { sampleSize: ENCODING_SAMPLE_BYTES }) : null;
         encoding = encoding || "utf-8";
 
         const fd = fs.openSync(filePath, "r");
@@ -785,7 +788,7 @@ export function isBinaryFile(anyPath) {
     try {
         const buf = Buffer.alloc(Math.min(BINARY_SNIFF_BYTES, size));
         const read = fs.readSync(fd, buf, 0, buf.length, 0);
-        const encoding = chardet.detectFileSync ? chardet.detectFileSync(filePath, { sampleSize: 64 * 1024 }) : null;
+        const encoding = chardet.detectFileSync ? chardet.detectFileSync(filePath, { sampleSize: ENCODING_SAMPLE_BYTES }) : null;
         return looksBinary(anyPath, buf.subarray(0, read), encoding);
     } finally {
         fs.closeSync(fd);
