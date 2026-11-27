@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
-import { importFileWithProgress, importZipWithProgress, applyAnkiMapping } from '../api/documents';
+import { applyAnkiMapping } from '../api/documents';
+import { uploadFile } from '../api/uploads';
 import { invalidateData } from '../utils/dataBus';
 import { useT } from '../translations/index';
 
@@ -21,20 +22,12 @@ export default function useImports() {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         current = file.name;
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('name', file.name);
         const report = (pct) => setImporting({ done: i, total: files.length, pct, processing: pct >= 100, filename: file.name });
-        if (isPackage(file.name)) {
-          fd.append('targetPath', parent);
-          const result = await importZipWithProgress(fd, report);
-          if (result?.needsMapping) {
-            setAnkiMapping({ report: result, filename: file.name });
-            continue;
-          }
-        } else {
-          fd.append('parentPath', parent);
-          await importFileWithProgress(fd, report);
+        const target = isPackage(file.name) ? { kind: 'package', targetPath: parent } : { kind: 'document', parentPath: parent };
+        const result = await uploadFile(file, target, report);
+        if (result?.needsMapping) {
+          setAnkiMapping({ report: result, filename: file.name });
+          continue;
         }
         setImporting({ done: i + 1, total: files.length, pct: 0, processing: false, filename: file.name });
       }

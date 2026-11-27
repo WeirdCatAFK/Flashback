@@ -200,10 +200,6 @@ export const moveItem = (srcPath, destPath, isFolder) =>
 export const renameItem = (path, newName, isFolder) =>
   request("POST", "/api/documents/rename", { path, newName, isFolder });
 
-export const importFileWithProgress = (formData, onProgress) =>
-  uploadWithProgress("/api/documents/import", formData, onProgress);
-export const importZipWithProgress = (formData, onProgress) =>
-  uploadWithProgress("/api/documents/import/zip", formData, onProgress);
 
 export const ankiSessionMediaSrc = (sessionId, name) =>
   sessionId && name

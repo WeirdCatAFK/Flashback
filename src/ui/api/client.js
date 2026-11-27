@@ -45,6 +45,16 @@ export async function pingApi() {
   }
 }
 
+async function failure(res) {
+  const err = await res.json().catch(() => ({ error: res.statusText }));
+  return Object.assign(new Error(err.error ?? res.statusText), {
+    status: res.status,
+    code: err.code,
+    etag: err.etag,
+    items: err.items,
+  });
+}
+
 export async function request(method, path, body = null) {
   const options = {
     method,
@@ -53,15 +63,17 @@ export async function request(method, path, body = null) {
   if (body !== null) options.body = JSON.stringify(body);
 
   const res = await fetch(`${baseUrl}${path}`, options);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw Object.assign(new Error(err.error ?? res.statusText), {
-      status: res.status,
-      code: err.code,
-      etag: err.etag,
-      items: err.items,
-    });
-  }
+  if (!res.ok) throw await failure(res);
+  return res.json();
+}
+
+export async function sendBytes(method, path, bytes, headers = {}) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: authHeaders({ "Content-Type": "application/octet-stream", ...headers }),
+    body: bytes,
+  });
+  if (!res.ok) throw await failure(res);
   return res.json();
 }
 
