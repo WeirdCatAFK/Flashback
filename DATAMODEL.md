@@ -8,7 +8,7 @@ Flashback keeps data in four stores.
 
 | Store | Location | Holds | Durability |
 | --- | --- | --- | --- |
-| Portable files | `{vault}/workspace/` | Documents, `.flashback` sidecars, decks, media and categories | Irreplaceable. Seal versions it. |
+| Portable files | `{vault}/workspace/` | Documents, `.flashback` sidecars, decks, media and categories | Irreplaceable. Seal versions the text in it. |
 | Progress store | `{vault}/progress.db` | Schedules, review history, card health, FSRS weights, read positions and diary entries of each person | Irreplaceable. Not versioned. |
 | Accounts store | `{baseDir}/accounts.db` | The accounts that can reach this install, and their roles | Irreplaceable. Not versioned. |
 | Derived index | `{vault}/{vaultName}.db` | A queryable copy of the portable files | The Vault Doctor rebuilds it from the portable files. |
@@ -220,7 +220,9 @@ A Markdown document links to another document with `[text](flashback://<globalHa
 
 ## Seal
 
-Seal is the git history of `workspace/`. It tracks documents, sidecars, media, decks and categories. It does not track the derived index, the progress store with its diary entries, `vault.json` or `config.json`.
+Seal is the git history of `workspace/`. It tracks what people write: the sidecars, the decks, `_categories.json` and the text documents (`.md`, `.markdown`, `.txt` and `.text`). It does not track a PDF, an EPUB, a clip, a video reference or a media file. The app never changes their bytes after the import. Their sidecars, with the cards, tags and highlights, stay in the history. Seal also does not track the derived index, the progress store with its diary entries, `vault.json`, `config.json` or `uploads/`.
+
+A backup is the only copy of an untracked file at an earlier time. A rollback leaves those files in place.
 
 A commit message has the form `<action>: <path>`. One user action makes one commit.
 
@@ -231,6 +233,7 @@ A commit message has the form `<action>: <path>`. One user action makes one comm
 | `move` | A rename or a move, written `old/path -> new/path` |
 | `delete` | A deleted file, folder or deck |
 | `reconcile` | The Vault Doctor records changes made outside Flashback |
+| `untrack` | The first start of a newer build stops tracking the files that an older build committed and Seal no longer versions. They stay on disk and in the earlier commits. |
 
 Grading a card writes no file and makes no commit. A rollback rewinds `workspace/` only. It does not change anyone's progress.
 

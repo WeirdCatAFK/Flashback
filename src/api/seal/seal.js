@@ -4,6 +4,7 @@ import path from "path";
 import { forgetRoot } from "./forget.js";
 import { getWorkspacePath, getIdentity } from "../access/primitives/config.js";
 import { currentAuthor } from "../requestContext.js";
+import { EDITABLE_BODY_EXTENSIONS } from "../access/resources/files.js";
 
 const ABSENT = 0;
 const UNCHANGED = 1;
@@ -26,6 +27,14 @@ const PRIVATE_ROOT = "_diary/";
 
 function isSidecar(p) {
     return p.endsWith(SIDECAR_SUFFIX);
+}
+
+/** Seal versions what people write: sidecars, decks, categories and text bodies. A PDF, an EPUB, a clip or a media file stays out, because git holds a whole file in memory. */
+export function isVersioned(p) {
+    const file = normPath(p);
+    if (isSidecar(file) || file === "_categories.json") return true;
+    if (file.startsWith("_decks/")) return file.endsWith(".json");
+    return EDITABLE_BODY_EXTENSIONS.has(path.extname(file).toLowerCase());
 }
 
 async function commitDiff(oid) {
@@ -70,7 +79,7 @@ async function commitDiff(oid) {
 }
 
 async function stageAll(workspace, paths) {
-    for (const p of paths) await git.add({ fs, dir: workspace, filepath: normPath(p) });
+    for (const p of paths.filter(isVersioned)) await git.add({ fs, dir: workspace, filepath: normPath(p) });
 }
 
 async function removeAll(workspace, paths) {
@@ -174,7 +183,19 @@ class SealTools {
             .catch(() => false);
         if (!initialized) {
             await git.init({ fs, dir: workspace });
+            return;
         }
+        await this.untrackUnversioned();
+    }
+
+    /** An older build committed every file. This stops tracking the ones that Seal no longer versions, and keeps them on disk. */
+    async untrackUnversioned() {
+        const workspace = dir();
+        const extra = (await git.listFiles({ fs, dir: workspace }))
+            .filter((file) => !isVersioned(file) && !file.startsWith(PRIVATE_ROOT));
+        if (!extra.length) return null;
+        await removeAll(workspace, extra);
+        return git.commit({ fs, dir: workspace, message: `untrack: ${extra.length} files that Seal no longer versions`, author: author() });
     }
 
     async log(limit = 20, cursor = null) {
@@ -220,7 +241,7 @@ class SealTools {
 
     async commitDrift() {
         const workspace = dir();
-        const matrix = await git.statusMatrix({ fs, dir: workspace });
+        const matrix = await git.statusMatrix({ fs, dir: workspace, filter: isVersioned });
 
         const staged = [];
         const removed = [];
@@ -239,7 +260,7 @@ class SealTools {
     }
 
     async inspect() {
-        const matrix = await git.statusMatrix({ fs, dir: dir() });
+        const matrix = await git.statusMatrix({ fs, dir: dir(), filter: isSidecar });
 
         const added = [];
         const modified = [];
