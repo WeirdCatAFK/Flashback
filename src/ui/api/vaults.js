@@ -88,7 +88,7 @@ export async function testRemote(id) {
 
 export async function connectRemote(id) {
   return (
-    (await ipc()?.connectRemote?.(id)) ?? {
+    (await ipc()?.useRemote?.(id)) ?? {
       ok: false,
       error: "Not available outside the desktop app.",
     }
@@ -97,7 +97,7 @@ export async function connectRemote(id) {
 
 export async function connectLocal() {
   return (
-    (await ipc()?.connectLocal?.()) ?? {
+    (await ipc()?.useLocalVault?.()) ?? {
       ok: false,
       error: "Not available outside the desktop app.",
     }
