@@ -6,7 +6,8 @@ export function prereleaseProblems({ dirty, head, pushed, branch }) {
   return problems;
 }
 
-/** A release needs a Prerelease run that built and tested this exact commit on every platform, and that succeeded. */
-export function prereleasePassed(runs, sha) {
-  return Array.isArray(runs) && runs.some((r) => r?.headSha === sha && r?.conclusion === 'success');
+/** A release needs a successful Prerelease run of this exact commit with the same bump, which its run name records. */
+export function prereleasePassed(runs, sha, kind) {
+  return Array.isArray(runs) && runs.some((r) =>
+    r?.headSha === sha && r?.conclusion === 'success' && r?.displayTitle === `Prerelease ${kind}`);
 }

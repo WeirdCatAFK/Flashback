@@ -1,4 +1,6 @@
 name: Prerelease
+# The release script matches this name, so a release uses the bump that its Prerelease verified.
+run-name: Prerelease ${{ inputs.version || 'patch' }}
 
 on:
   workflow_dispatch:

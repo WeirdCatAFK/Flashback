@@ -21,23 +21,29 @@ describe('prereleaseProblems', () => {
 
 describe('prereleasePassed', () => {
     const sha = 'abc123';
+    const ok = { headSha: sha, conclusion: 'success', displayTitle: 'Prerelease minor' };
 
     it('accepts a successful run of the exact commit', () => {
-        assert.equal(prereleasePassed([{ headSha: sha, conclusion: 'success' }], sha), true);
+        assert.equal(prereleasePassed([ok], sha, 'minor'), true);
     });
 
     it('refuses a failed, cancelled or still-running run of that commit', () => {
         for (const conclusion of ['failure', 'cancelled', '', null]) {
-            assert.equal(prereleasePassed([{ headSha: sha, conclusion }], sha), false, String(conclusion));
+            assert.equal(prereleasePassed([{ ...ok, conclusion }], sha, 'minor'), false, String(conclusion));
         }
     });
 
     it('refuses a success that tested another commit', () => {
-        assert.equal(prereleasePassed([{ headSha: 'older', conclusion: 'success' }], sha), false);
+        assert.equal(prereleasePassed([{ ...ok, headSha: 'older' }], sha, 'minor'), false);
+    });
+
+    it('refuses a success that verified another bump', () => {
+        assert.equal(prereleasePassed([{ ...ok, displayTitle: 'Prerelease patch' }], sha, 'minor'), false);
+        assert.equal(prereleasePassed([{ ...ok, displayTitle: 'Prerelease' }], sha, 'minor'), false);
     });
 
     it('refuses when GitHub returned nothing usable', () => {
-        assert.equal(prereleasePassed(null, sha), false);
-        assert.equal(prereleasePassed([], sha), false);
+        assert.equal(prereleasePassed(null, sha, 'minor'), false);
+        assert.equal(prereleasePassed([], sha, 'minor'), false);
     });
 });

@@ -95,13 +95,13 @@ if (!args.includes('--skip-prerelease')) {
   const sha = run('git rev-parse HEAD');
   let runs = null;
   try {
-    runs = JSON.parse(run('gh run list --workflow prerelease.yml --limit 50 --json headSha,conclusion'));
+    runs = JSON.parse(run('gh run list --workflow prerelease.yml --limit 50 --json headSha,conclusion,displayTitle'));
   } catch {
     problems.push('Could not ask GitHub for Prerelease runs. Install the gh CLI and run `gh auth login`.');
   }
-  if (runs && !prereleasePassed(runs, sha)) {
+  if (runs && !prereleasePassed(runs, sha, kind)) {
     problems.push(
-      `No successful Prerelease run for ${sha.slice(0, 8)}. ` +
+      `No successful Prerelease run for ${sha.slice(0, 8)} with bump "${kind}". ` +
       `Run it first: npm run pre-release -- ${kind}`
     );
   }
