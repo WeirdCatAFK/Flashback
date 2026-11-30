@@ -1,20 +1,14 @@
-/**
- * The explorer's dialogs: a folder's colour swatch, a folder's tags (direct,
- * inherited, excluded), and capturing a web page or a YouTube video into a
- * folder. All three are Modal dialogs.
- */
-
 import { useState, useEffect } from "react";
 import {
   getEntityTags,
   getTags,
-  getSidecar,
-  updateMetadata,
+  mergeMetadata,
   clipUrl,
   clipYoutube,
 } from "../../../api/documents";
 import Modal from "../../base/Modal";
 import TagChipInput from "../../base/TagChipInput";
+import { mergeSet } from "../../../../shared/sidecarDiff.js";
 import { useT } from "../../../translations/index";
 import { looksLikeYoutube } from "./names.js";
 
@@ -37,12 +31,7 @@ export function FolderSwatchModal({ path, currentColor, onClose, onSaved }) {
   const apply = async (color) => {
     setSaving(true);
     try {
-      const sidecar = await getSidecar(path, true);
-      await updateMetadata(
-        path,
-        { ...(sidecar || {}), swatchColor: color },
-        true,
-      );
+      await mergeMetadata(path, (meta) => ({ ...meta, swatchColor: color }), true);
       onSaved();
     } catch {
       setSaving(false);
@@ -97,6 +86,7 @@ export function FolderTagsModal({ path, onClose }) {
   const [inherited, setInherited] = useState([]);
   const [directTags, setDirectTags] = useState([]);
   const [excludedTags, setExcludedTags] = useState([]);
+  const [loaded, setLoaded] = useState({ direct: [], excluded: [] });
   const [allKnownTags, setAllKnownTags] = useState([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -111,6 +101,7 @@ export function FolderTagsModal({ path, onClose }) {
         setInherited(entity.inherited ?? []);
         setDirectTags(entity.direct ?? []);
         setExcludedTags(entity.excluded ?? []);
+        setLoaded({ direct: entity.direct ?? [], excluded: entity.excluded ?? [] });
         setAllKnownTags(all ?? []);
       })
       .catch(() => {});
@@ -130,12 +121,11 @@ export function FolderTagsModal({ path, onClose }) {
     setSaving(true);
     setError(null);
     try {
-      const sidecar = await getSidecar(path, true);
-      await updateMetadata(
-        path,
-        { ...sidecar, tags: directTags, excludedTags },
-        true,
-      );
+      await mergeMetadata(path, (meta) => ({
+        ...meta,
+        tags: mergeSet(loaded.direct, directTags, meta.tags ?? []),
+        excludedTags: mergeSet(loaded.excluded, excludedTags, meta.excludedTags ?? []),
+      }), true);
       onClose();
     } catch {
       setError(t("Save failed."));
@@ -217,7 +207,6 @@ export function FolderTagsModal({ path, onClose }) {
   );
 }
 
-/** Captures a web article (.clip) or a YouTube reference (.youtube); the kind auto-detects from the host. */
 export function ClipUrlModal({ targetPath, onClose, onCreated }) {
   const { t } = useT();
   const [url, setUrl] = useState("");

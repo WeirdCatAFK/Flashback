@@ -1,27 +1,13 @@
-/**
- * A `.youtube` document: the video record and its sidecar, its moments (each a
- * `video_timestamp` highlight, saved as soon as it is made), the fetched transcript as
- * paragraphs, and the highlight command contract.
- *
- * The text under the player is the transcript when there is one and the notes otherwise,
- * and highlights work on it as on any document: a selection in the transcript becomes a
- * moment at the time of its first line; a moment marked from the player covers the line
- * being said then; without captions it is a note at that time, opened for writing
- * (`composing`). The DOM side — which paragraph a selection is in — reads the
- * `[data-para]` elements under `textRootRef`, whose text is exactly the paragraph's.
- */
-
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { readFile, updateMetadata, fetchYoutubeTranscript } from '../../../../api/documents';
+import { readFile, fetchYoutubeTranscript } from '../../../../api/documents';
 import { useT } from '../../../../translations/index';
 import { parseVideoMeta, transcriptFrom, newMarker, withMarker } from './player.js';
 import { groupCues, placeHighlights, paraIndexAt, cueAt, timeAtOffset, rangeOverlapping } from './transcript.js';
 import { formatTime } from './time.js';
+import { useHighlightSave } from '../useHighlightSave';
 
-/** A note marked this close to another is the same moment. */
 const SAME_MOMENT = 2;
 
-/** The character offset of (node, offset) within `el`'s text. */
 function textOffset(el, node, offset) {
   const r = document.createRange();
   r.selectNodeContents(el);
@@ -29,7 +15,6 @@ function textOffset(el, node, offset) {
   return r.toString().length;
 }
 
-/** The live selection as `{ index, from, to }` within one paragraph of the transcript, or null. */
 function selectionInTranscript(root) {
   const sel = window.getSelection();
   if (!root || !sel || sel.isCollapsed || !sel.rangeCount) return null;
@@ -46,7 +31,7 @@ function selectionInTranscript(root) {
   return to > from ? { index: Number(startEl.dataset.para), from, to } : null;
 }
 
-export default function useYoutubeDocument({ path, reloadTick, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, seekRef, textRootRef }) {
+export default function useYoutubeDocument({ path, reloadTick, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, seekRef, textRootRef }) {
   const { t } = useT();
   const [meta, setMeta] = useState(null);
   const [highlights, setHighlights] = useState([]);
@@ -87,7 +72,7 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
     let mounted = true;
     readFile(path).then(({ content, metadata }) => {
       if (!mounted) return;
-      const hls = metadata?.highlights ?? [];
+      const hls = saver.load(metadata?.highlights ?? []);
       setMeta(parseVideoMeta(content, metadata));
       setAll(hls);
       const tr = transcriptFrom(metadata);
@@ -106,29 +91,10 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, reloadTick]);
 
-  const saveHandlerRef = useRef(null);
-  saveHandlerRef.current = async () => {
-    const savedPath = pathRef.current;
-    if (loadedPathRef.current !== savedPath) return;
-    try {
-      let baseMeta = {};
-      try { baseMeta = (await readFile(savedPath)).metadata ?? {}; } catch { }
-      const nextMeta = { ...baseMeta, highlights: highlightsRef.current };
-      await updateMetadata(savedPath, nextMeta);
-      onHighlightsChange?.(savedPath, highlightsRef.current);
-      onSidecarRefresh?.(savedPath, nextMeta);
-    } catch { }
-  };
-  useEffect(() => {
-    if (saveRef) saveRef.current = () => saveHandlerRef.current?.();
-    return () => { if (saveRef) saveRef.current = null; };
+  const saveHandlerRef = useHighlightSave({
+    path, saver, loadedPathRef, highlightsRef, show: setAll, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState,
   });
 
-  /**
-   * Marks the moment at `seconds`. With captions, the line being said then is highlighted
-   * (or the highlight already on it is returned); without them, a note at that time opens
-   * for writing, or the one already there. Returns the moment's id.
-   */
   const addMomentAt = useCallback((seconds) => {
     const ps = parasRef.current;
     if (ps.length) {
@@ -149,9 +115,8 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
     setComposing(marker.id);
     saveHandlerRef.current?.();
     return marker.id;
-  }, []);
+  }, [saveHandlerRef]);
 
-  /** A note's words; left empty, it stays the time it was marked at. */
   const setNoteText = useCallback((id, text) => {
     setComposing(null);
     const h = highlightsRef.current.find((x) => x.id === id);
@@ -160,13 +125,13 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
     if (next === h.text) return;
     setAll(highlightsRef.current.map((x) => (x.id === id ? { ...x, text: next, updatedAt: new Date().toISOString() } : x)));
     saveHandlerRef.current?.();
-  }, []);
+  }, [saveHandlerRef]);
 
   const removeMoment = useCallback((id) => {
     setAll(highlightsRef.current.filter((h) => h.id !== id));
     if (currentHlRef.current === id) currentHlRef.current = null;
     saveHandlerRef.current?.();
-  }, []);
+  }, [saveHandlerRef]);
 
   const fetchTranscript = useCallback(async () => {
     const target = pathRef.current;
@@ -191,7 +156,6 @@ export default function useYoutubeDocument({ path, reloadTick, saveRef, highligh
   useEffect(() => {
     if (!highlightRef) return undefined;
     const now = () => new Date().toISOString();
-    /** The highlight a transcript selection covers, or a new one for it. */
     const fromSelection = (color, recolorExisting) => {
       const hit = selectionInTranscript(textRootRef?.current);
       if (!hit) return null;

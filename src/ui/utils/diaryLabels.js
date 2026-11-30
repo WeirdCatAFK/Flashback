@@ -1,21 +1,14 @@
-/** The UI says "Logs" on a remote vault for privacy; routes and directories keep "diary". */
-
-/** Is the vault we are pointed at one other people can also study in? */
 export function isSharedVault(connection) {
     return connection?.kind === 'remote';
 }
 
-/**
- * @param {(s: string, v?: object) => string} t
- * @param {boolean} shared — true on a remote server (see isSharedVault)
- */
 export function diaryLabels(t, shared) {
     return shared
         ? {
             title: t('Logs'),
             loading: t('Loading logs…'),
             prefLabel: t('Study log'),
-            prefHint: t('Writes a per-day summary of your reviews (counts, pass rate, streak), and lets you add your own written reflections. Everyone studying here shares one history, and the server’s owner can read yours. Off by default.'),
+            prefHint: t('Writes a per-day summary of your reviews (counts, pass rate, streak), and lets you add your own written reflections. Flashback shows what you write only to you. The server’s owner can see your daily summaries. Off by default.'),
         }
         : {
             title: t('Diary'),

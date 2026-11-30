@@ -1,7 +1,7 @@
-/** Express app — build()/start()/stop(). Every mount: app.use('/api/X', guard('X'), router). */
 import express from "express";
 import cors from './config/cors.js';
 import morgan from "morgan";
+import compression from "compression";
 import documentsRouter from './routes/documents.js';
 import mediaRouter from './routes/media.js';
 import srsRouter from './routes/srs.js';
@@ -20,6 +20,7 @@ import vaultRouter from './routes/vault.js';
 import remotesRouter from './routes/remotes.js';
 import identityRouter from './routes/identity.js';
 import accountsRouter from './routes/accounts.js';
+import uploadsRouter from './routes/uploads.js';
 import { authenticate } from './auth/authenticate.js';
 import { guard } from './auth/permissions.js';
 import { statusForError } from './httpErrors.js';
@@ -30,7 +31,6 @@ morgan.token('url', (req) =>
     String(req.originalUrl || req.url || '').replace(/([?&]token=)[^&]*/gi, '$1[redacted]'),
 );
 
-/** Every router this API serves, keyed by its mount name under `/api/`. */
 export const ROUTERS = {
   documents: documentsRouter,
   media: mediaRouter,
@@ -50,19 +50,13 @@ export const ROUTERS = {
   remotes: remotesRouter,
   identity: identityRouter,
   accounts: accountsRouter,
+  uploads: uploadsRouter,
 };
 
+/** On Windows, localhost resolves to ::1 first, which would refuse a client that connects to 127.0.0.1. */
+const bindAddress = (host) => (host === 'localhost' ? '127.0.0.1' : host);
+
 class api {
-/**
- * Constructor for the api class.
- *
- * @param {object} config - Configuration options for the api.
- * @param {number} [config.port=3000] - The port number to bind to.
- * @param {string} [config.logFormat="dev"] - The log format to use.
- * @param {string} [config.host="localhost"] - The host to bind to.
- * @param {boolean} [config.isLocalhost=true] - Whether to bind to localhost or all interfaces.
- * @param {() => object|null} [config.updateStatus] - Getter for the headless server's release check. Omitted by the desktop build; the handshake then reports `update: null`.
- */
   constructor(config = {}) {
     this.app = express();
 
@@ -89,13 +83,13 @@ class api {
 
     this.build();
   }
-  /** Builds the Express app: middleware, guards and every router. */
   async build() {
     this.app.locals.updateStatus = this.updateStatus;
 
     // @ts-ignore — cors is a valid RequestHandler, TypeScript infers it too broadly
     this.app.use(cors);
     this.app.use(morgan(this.logFormat));
+    this.app.use(compression({ filter: (req, res) => /json/.test(String(res.getHeader('Content-Type') ?? '')) }));
     this.app.use(express.json({ limit: '50mb' }));
     this.app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -144,7 +138,6 @@ class api {
       res.status(status).json(body);
     });
   }
-  /** Provisions the accounts store, then listens. */
   async start() {
     await ensureLocalAuthor(this.apiToken);
 
@@ -156,7 +149,7 @@ class api {
 
     return new Promise((resolve, reject) => {
       this.server = this.app
-        .listen(this.port, () => {
+        .listen(this.port, bindAddress(this.host), () => {
           console.log(`Server is running on port ${this.port}`);
           resolve(this.server);
         })
@@ -166,7 +159,6 @@ class api {
         });
     });
   }
-  /** Stops listening and releases the port. */
   async stop() {
     return new Promise((resolve, reject) => {
       if (this.server) {

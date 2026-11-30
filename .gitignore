@@ -135,25 +135,20 @@ dist-react
 #Standalone api data
 /data/
 
-# Test scratch vaults. Each tests/*.test.js points USER_DATA_PATH at one of these and its
-# teardown removes it — but a crashed run leaves one behind, and a committed one poisons CI:
-# its DB holds this machine's absolute paths and a checkout gets the index without the files.
-/data_test_*/
-/data_bench/
+# Test data. A committed vault holds absolute paths from one machine and breaks CI.
+/test-data/
 
 #Vibecoding
-CLAUDE.md
+/CLAUDE.md
 .claudeignore
 claude concepts/
-Backlog.md
-Features.md
 RELEASING.md
-OldBacklog.md
+docs/internal/
 docs/superpowers
-docs/SERVER.md
 graphify-out/
 # Standalone server artifacts (scripts/package-server.js)
 dist-server
 
 # A backup
 data.bak-20260910-090245
+sge-glossary.json

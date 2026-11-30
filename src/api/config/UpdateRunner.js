@@ -1,44 +1,11 @@
-/**
- * Runs pending updates against the CANONICAL layer — the `.flashback` sidecars and
- * `_decks/*.json` files that are the vault's source of truth.
- *
- * This is the document-driven counterpart of `MigrationRunner.js`, and the two are
- * deliberately shaped alike: numbered modules, applied in order, recorded once applied.
- * They cannot be the same mechanism, because a migration gets nothing but a database handle
- * inside a transaction, while these do file IO and end in a Seal commit.
- *
- * Where they differ is the version marker, and the difference is the point:
- *
- *   - `SchemaVersion` records the version of the ONE database.
- *   - `CanonicalVersion` records which updates this vault has finished, but the authority is
- *     the `formatVersion` stamped on EVERY canonical file. Each item says what it is, so a
- *     file that arrives from a backup, another machine, or a Seal rollback to a year-old
- *     commit is still self-describing, and the runner can bring it forward on its own.
- *
- * `CanonicalVersion` is therefore an optimisation, not the source of truth: it is what lets
- * startup skip the walk entirely when there is nothing to do. Correctness comes from the
- * per-item stamps plus the rule that **every update must be idempotent per item** — see
- * `updates/UPDATES.md`.
- *
- * Failure is per item. A file that cannot be parsed or that throws is left exactly as found
- * and reported as a warning; the vault-level record is then NOT written, so the next launch
- * tries again. One bad file can never block the rest of a vault, and can never be
- * half-written.
- */
-
-import Files from '../access/resources/files.js';
-import Decks from '../access/orchestration/decks.js';
-import query from '../access/resources/query.js';
+import * as Files from '../access/resources/files.js';
+import * as Decks from '../access/modules/decks.js';
+import * as vaultRows from '../access/resources/db/vault.js';
 import { sealTools } from '../seal/seal.js';
 import { UPDATES, LATEST_VERSION, pendingFor } from './updates/registry.js';
 
 export { LATEST_VERSION };
 
-/**
- * Applies every pending update to one canonical file object and stamps it.
- *
- * @returns {{ changed: boolean, applied: number[] }} `changed` covers the stamp too, so an item that needed no transform still gets rewritten once to record where it stands.
- */
 function upgradeItem(meta, kind, updates, target) {
     const from = Number.isInteger(meta.formatVersion) ? meta.formatVersion : 0;
     const applied = [];
@@ -57,18 +24,9 @@ function upgradeItem(meta, kind, updates, target) {
     return { changed, applied };
 }
 
-/**
- * Runs the canonical updates over the whole vault.
- *
- * @param {object}  [options]
- * @param {Array}   [options.updates]  update modules to run (injectable for tests).
- * @param {boolean} [options.force]    walk even when the vault record says there is nothing pending — the repair path for files restored behind the runner's back.
- * @param {boolean} [options.seal]     commit the rewrite (off in tests that have no repo).
- * @returns {Promise<{ pending: number[], walked: boolean, documents: number, folders: number, decks: number, warnings: string[], sealedOid: string|null, derivedRows: number, recorded: boolean }>}
- */
 export default async function runUpdates({ updates = UPDATES, force = false, seal = true } = {}) {
     const target = updates.reduce((max, u) => Math.max(max, u.version), 0);
-    const applied = await query.getCanonicalVersions();
+    const applied = await vaultRows.getFormatVersions();
     const pending = updates.filter(u => !applied.has(u.version)).map(u => u.version).sort((a, b) => a - b);
 
     const result = {
@@ -79,11 +37,9 @@ export default async function runUpdates({ updates = UPDATES, force = false, sea
     if (pending.length === 0 && !force) return result;
 
     result.walked = true;
-    const files = new Files();
-    const decks = new Decks();
-    await decks.onVaultOpened();
+    await Decks.onVaultOpened();
 
-    const walk = files.walkWorkspace();
+    const walk = Files.walkWorkspace();
 
     for (const doc of walk.documents) {
         if (doc.sidecarCorrupt || !doc.meta) {
@@ -93,7 +49,7 @@ export default async function runUpdates({ updates = UPDATES, force = false, sea
         try {
             const { changed } = upgradeItem(doc.meta, 'document', updates, target);
             if (changed) {
-                files.writeMetadata(doc.relPath, doc.meta, false);
+                Files.writeMetadata(doc.relPath, doc.meta, false);
                 result.documents++;
             }
         } catch (err) {
@@ -109,7 +65,7 @@ export default async function runUpdates({ updates = UPDATES, force = false, sea
         try {
             const { changed } = upgradeItem(folder.meta, 'folder', updates, target);
             if (changed) {
-                files.writeMetadata(folder.relPath, folder.meta, true);
+                Files.writeMetadata(folder.relPath, folder.meta, true);
                 result.folders++;
             }
         } catch (err) {
@@ -117,7 +73,7 @@ export default async function runUpdates({ updates = UPDATES, force = false, sea
         }
     }
 
-    const deckResult = await decks.mapDeckFiles((file) => upgradeItem(file, 'deck', updates, target).changed);
+    const deckResult = await Decks.mapDeckFiles((file) => upgradeItem(file, 'deck', updates, target).changed);
     result.decks = deckResult.filesRewritten;
     for (const hash of deckResult.corruptFiles) {
         result.warnings.push(`Unreadable deck file, left untouched: _decks/${hash}.json`);
@@ -129,7 +85,7 @@ export default async function runUpdates({ updates = UPDATES, force = false, sea
     for (const update of updates) {
         if (typeof update.derived !== 'function') continue;
         try {
-            result.derivedRows += await update.derived(query) ?? 0;
+            result.derivedRows += await update.derived() ?? 0;
         } catch (err) {
             result.warnings.push(`Derived fix-up failed for update ${update.version}: ${err.message}`);
         }
@@ -141,7 +97,7 @@ export default async function runUpdates({ updates = UPDATES, force = false, sea
 
     if (result.warnings.length === 0) {
         for (const update of updates) {
-            if (!applied.has(update.version)) await query.recordCanonicalVersion(update.version, update.description);
+            if (!applied.has(update.version)) await vaultRows.recordFormatVersion(update.version, update.description);
         }
         result.recorded = true;
     }

@@ -1,16 +1,17 @@
-/**
- * Documents API (/api/documents): the file tree, reading and writing documents
- * and sidecars, moves and renames, imports, clips and YouTube references.
- */
-
 import {
   request,
+  requestWithEtag,
+  getConnectionId,
+  isItemConflict,
+  isStale,
   upload,
   uploadWithProgress,
   getBaseUrl,
-  getToken,
   appendToken,
+  downloadInRanges,
 } from "./client.js";
+import { applyOps, diffSidecar } from "../../shared/sidecarDiff.js";
+import { makeSplice } from "../../shared/splice.js";
 
 export const listFolder = (path = "") =>
   request("GET", `/api/documents/list?path=${encodeURIComponent(path)}`);
@@ -27,18 +28,141 @@ export const getSidecar = (path, isFolder = false) =>
   );
 export const getGraph = () => request("GET", "/api/documents/graph");
 
+/** shortcut: 8 sidecars stay in memory, use a byte limit when sidecars pass 20 MB */
+const KEPT_SIDECARS = 8;
+const sidecars = new Map();
+let olderServer = null;
+
+function forget(path) {
+  sidecars.delete(path);
+}
+
+function remember(path, metadata, etag) {
+  forget(path);
+  if (!metadata || !etag) return;
+  sidecars.set(path, { metadata, etag, connection: getConnectionId() });
+  if (sidecars.size > KEPT_SIDECARS) forget(sidecars.keys().next().value);
+}
+
+async function fetchSidecar(path, isFolder = false) {
+  const { data, etag } = await requestWithEtag(
+    "GET",
+    `/api/documents/sidecar?path=${encodeURIComponent(path)}&isFolder=${isFolder}`,
+  );
+  if (data && !etag) throw new Error("The server sent no version for this document, so it was not saved.");
+  if (!isFolder) remember(path, data, etag);
+  return { metadata: data ?? {}, etag };
+}
+
+/** The sidecar that the last read returned. A folder is always read, so an old copy cannot hide a change. */
+async function baseSidecar(path, isFolder = false) {
+  const kept = isFolder ? null : sidecars.get(path);
+  return kept?.connection === getConnectionId() ? kept : fetchSidecar(path, isFolder);
+}
+
+/** A server without PATCH routes answers 404 with its own code to an admin, and 403 to everyone else. */
+const mayLackPatch = (err) => err.code === 404 || err.status === 403;
+
+/** Sends a save as ops. An older server gets the whole save instead, for the rest of this connection. */
+async function withPatch(path, patch, whole) {
+  if (olderServer !== getConnectionId()) {
+    try {
+      return await patch();
+    } catch (err) {
+      if (isItemConflict(err)) forget(path);
+      if (!mayLackPatch(err)) throw err;
+    }
+  }
+  forget(path);
+  const connection = getConnectionId();
+  const saved = await whole();
+  olderServer = connection;
+  return saved;
+}
+
+/** The sidecar after a save. Without a fix, someone else changed it too, so this reads it again. The save itself succeeded, so a failed read is no error. */
+async function settled(path, base, ops, { etag, fix }, isFolder = false) {
+  const mine = applyOps(base.metadata, ops).next;
+  if (!fix) {
+    forget(path);
+    return fetchSidecar(path, isFolder).then((read) => read.metadata, () => mine);
+  }
+  const metadata = applyOps(mine, fix).next;
+  if (!isFolder) remember(path, metadata, etag);
+  return metadata;
+}
+
+function change(base, transform) {
+  const next = transform(structuredClone(base.metadata));
+  return diffSidecar(base.metadata, next);
+}
+
+/** Saves what transform changes in the sidecar, and returns the sidecar that the server has after it. */
+export const mergeMetadata = (path, transform, isFolder = false) =>
+  withPatch(
+    path,
+    async () => {
+      const base = await baseSidecar(path, isFolder);
+      const ops = change(base, transform);
+      if (!ops.length) return base.metadata;
+      const saved = await request("PATCH", "/api/documents/metadata", { path, isFolder, base: base.etag, ops });
+      return settled(path, base, ops, saved, isFolder);
+    },
+    () => putMetadata(path, transform, isFolder),
+  );
+
+async function putMetadata(path, transform, isFolder) {
+  for (let attempt = 1; ; attempt++) {
+    const { metadata, etag } = await fetchSidecar(path, isFolder);
+    const next = transform(metadata);
+    forget(path);
+    try {
+      await updateMetadata(path, next, isFolder, { ifMatch: etag ?? undefined });
+      return next;
+    } catch (err) {
+      if (!isStale(err) || attempt >= 3) throw err;
+    }
+  }
+}
+
+const half = (etag, i) => etag?.split(".")[i] ?? "-";
+
+/** Saves a text as one splice on base.body, together with what transform changes in the sidecar. */
+export const saveDocument = (path, { base, body }, transform) =>
+  withPatch(
+    path,
+    async () => {
+      const sidecar = await baseSidecar(path);
+      const ops = change(sidecar, transform);
+      const splice = makeSplice(base.body, body);
+      if (!splice && !ops.length) return { etag: base.etag, metadata: sidecar.metadata };
+      const send = (text) => request("PATCH", "/api/documents/file", {
+        path, base: `${half(base.etag, 0)}.${half(sidecar.etag, 1)}`, ops, ...text,
+      });
+      const saved = await send({ splice }).catch((err) => {
+        if (err.code !== "splice_mismatch") throw err;
+        return send({ content: body });
+      });
+      return { etag: saved.etag, metadata: await settled(path, sidecar, ops, saved) };
+    },
+    async () => {
+      const metadata = transform((await readFile(path)).metadata ?? {});
+      forget(path);
+      const saved = await updateFile(path, body, metadata, { ifMatch: base.etag ?? undefined });
+      return { etag: saved.etag ?? null, metadata };
+    },
+  );
+
 export const createFolder = (name, parentPath) =>
   request("POST", "/api/documents/folder", { name, parentPath });
-export const readFile = (path) =>
-  request("GET", `/api/documents/read?path=${encodeURIComponent(path)}`);
+export async function readFile(path) {
+  const data = await request("GET", `/api/documents/read?path=${encodeURIComponent(path)}`);
+  remember(path, data.metadata, data.etag);
+  return data;
+}
+export const readMetadata = async (path) => (await readFile(path)).metadata ?? {};
 export const createFile = (name, parentPath) =>
   request("POST", "/api/documents/file", { name, parentPath });
-/**
- * `ifMatch` is the `etag` the caller got from readFile/getSidecar. Send it and a write that
- * lost a race is refused with a 409 the caller can recognise (client.js isStale) instead of
- * silently overwriting whoever got there first; omit it and the write is unchecked, which is
- * what every caller did before conflicts were tracked at all.
- */
 export const updateFile = (path, content, metadata, { ifMatch } = {}) =>
   request("PUT", "/api/documents/file", { path, content, metadata, ifMatch });
 export const updateMetadata = (
@@ -53,15 +177,9 @@ export const updateMetadata = (
     isFolder,
     ifMatch,
   });
-/**
- * A document's cover (see shared/covers.js). The image lives in the folder's
- * `media/`, so its URL is the ordinary media one; the file name changes on every
- * upload, which keeps a cached picture from outliving its replacement.
- */
 export const documentCoverUrl = (path, file) =>
   appendToken(`${getBaseUrl()}/api/media/file?docPath=${encodeURIComponent(path)}&name=${encodeURIComponent(file)}`);
 
-/** Uploads an image file as a document's cover. Resolves `{ cover }`. */
 export const uploadDocumentCover = (path, file) => {
   const form = new FormData();
   form.append("path", path);
@@ -69,11 +187,9 @@ export const uploadDocumentCover = (path, file) => {
   return upload("/api/documents/cover", form);
 };
 
-/** `{ pattern }` for a drawn cover, `{ y }` (0..1) to reposition the image. Resolves `{ cover }`. */
 export const setDocumentCover = (path, change) =>
   request("PUT", "/api/documents/cover", { path, ...change });
 
-/** Removes a document's cover. */
 export const removeDocumentCover = (path) =>
   request("DELETE", "/api/documents/cover", { path });
 
@@ -84,17 +200,7 @@ export const moveItem = (srcPath, destPath, isFolder) =>
 export const renameItem = (path, newName, isFolder) =>
   request("POST", "/api/documents/rename", { path, newName, isFolder });
 
-export const importFileWithProgress = (formData, onProgress) =>
-  uploadWithProgress("/api/documents/import", formData, onProgress);
-export const importZipWithProgress = (formData, onProgress) =>
-  uploadWithProgress("/api/documents/import/zip", formData, onProgress);
 
-/**
- * Streamable URL for one asset still inside an analyze() session, so the mapping
- * modal can show images and play sounds before the import happens. Loaded by
- * <img>/<audio>, which can't send an Authorization header — the token rides along
- * as a query param, same as the other media URLs.
- */
 export const ankiSessionMediaSrc = (sessionId, name) =>
   sessionId && name
     ? appendToken(
@@ -113,30 +219,26 @@ export const applyAnkiMapping = (sessionId, mapping, targetPath = "") => {
 export const getDocumentByHash = (hash) =>
   request("GET", `/api/documents/by-hash/${encodeURIComponent(hash)}`);
 
-/** Tokenised URL for a document's raw bytes, for a viewer that fetches the file itself (pdf.js). */
 export const rawDocumentUrl = (path) =>
   appendToken(
     `${getBaseUrl()}/api/documents/raw?path=${encodeURIComponent(path)}`,
   );
 
-/**
- * Fetch a document's raw bytes with auth. Unlike PDF (which hands pdf.js a
- * tokenised URL for a single request), epub.js unzips from an ArrayBuffer and
- * serves every chapter/image from memory — so we pull the whole file once here
- * with the bearer header and never expose sub-resource requests to auth.
- */
-export async function fetchRaw(path) {
-  const token = getToken();
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const res = await fetch(
-    `${getBaseUrl()}/api/documents/raw?path=${encodeURIComponent(path)}`,
-    { headers },
-  );
-  if (!res.ok)
-    throw Object.assign(new Error(`Failed to load file (${res.status})`), {
-      status: res.status,
-    });
-  return res.arrayBuffer();
+/** shortcut: the last 2 downloaded books stay in memory, so reopening one moves a small range only. Use the Cache API to keep them across restarts. */
+const KEPT_FILES = 2;
+const keptFiles = new Map();
+
+export function fetchRaw(path) {
+  const known = keptFiles.get(path) ?? null;
+  return downloadInRanges(`/api/documents/raw?path=${encodeURIComponent(path)}`, {
+    known,
+    onDone: (copy) => {
+      keptFiles.delete(path);
+      if (!copy.etag) return;
+      keptFiles.set(path, copy);
+      if (keptFiles.size > KEPT_FILES) keptFiles.delete(keptFiles.keys().next().value);
+    },
+  });
 }
 
 export const clipYoutube = (url, parentPath = "") =>
@@ -150,12 +252,5 @@ export const setClipSource = (path, url) =>
 export const fetchYoutubeTranscript = (path, lang) =>
   request("POST", "/api/documents/youtube/transcript", { path, lang });
 
-/**
- * Download one of a clip's remote pictures or sounds into the vault and point the
- * clip at the local copy. Clipping saves no media, so this is what makes an asset
- * local — and it runs when one is put on a card. Resolves to { href, name, kind, … }
- * with `href` the new `./media/<name>`; an href that is already local comes straight
- * back with `alreadySaved: true`, so callers never have to check first.
- */
 export const saveClipAsset = (path, href) =>
   request("POST", "/api/documents/clip/asset", { path, href });

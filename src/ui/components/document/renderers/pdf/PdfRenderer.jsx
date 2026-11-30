@@ -1,14 +1,3 @@
-/**
- * PdfRenderer — a PDF as a scroll of lazily rendered pages, text-selection
- * highlights and a box-draw mode for scanned pages. Its tools (zoom, Fit width,
- * Box highlight) are portaled into the reading strip's `toolsTarget`, so the
- * document has one bar above it rather than a strip and a toolbar. The zoom
- * percentage is a field: type any value in range and Enter (or leave it) applies
- * it, Esc puts back the current one. Capabilities
- * are declared in ../registry.js; the lifecycle is usePdfDocument.js and the
- * highlight logic usePdfHighlights.js.
- */
-
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../../../translations/index';
@@ -43,7 +32,6 @@ const BoxIcon = () => (
   </svg>
 );
 
-/** The zoom percentage as a field; `draft` is what is typed until it is applied or dropped. */
 function ZoomField({ scale, onZoom, label }) {
   const [draft, setDraft] = useState(null);
   const apply = () => {
@@ -72,10 +60,10 @@ function ZoomField({ scale, onZoom, label }) {
 }
 
 export default function PdfRenderer({
-  path, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, initialProgress, onProgress, progressRef, toolsTarget,
+  path, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, initialProgress, onProgress, progressRef, toolsTarget,
 }) {
   const { t, tp } = useT();
-  const doc = usePdfDocument({ path, saveRef, onHighlightsChange, onSidecarRefresh, initialProgress, onProgress, progressRef });
+  const doc = usePdfDocument({ path, saver, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState, initialProgress, onProgress, progressRef });
   const { pages, highlights, loading, error, scale } = doc;
   const hl = usePdfHighlights({ highlightRef, highlightsRef: doc.highlightsRef, setAll: doc.setAll, pages, pagesRef: doc.pagesRef, scale, save: doc.save });
 

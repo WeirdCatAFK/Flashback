@@ -1,16 +1,9 @@
-/**
- * The editor's cross-tab state: which tabs are dirty, their unsaved drafts, the
- * active document's sidecar facts (highlights, cards, tags, cover), and the reconciliation
- * that happens during render — a path change resets the per-document state, a
- * relocation remaps it, a closed tab drops it — so the view converges in one pass
- * rather than flashing through an effect. Drafts live here, not in the renderer,
- * which is what lets them survive a rollback remount.
- */
-
 import { useState, useCallback } from "react";
-import { readFile, updateMetadata } from "../../api/documents";
+import { mergeMetadata, readFile } from "../../api/documents";
 import { useDataInvalidation } from "../../utils/dataBus";
 import { cleanCover } from "../../../shared/covers.js";
+import { mergeSet } from "../../../shared/sidecarDiff.js";
+import { createHighlightSaver } from "./renderers/highlightSaver.js";
 import {
   relocateSet,
   relocateMap,
@@ -18,11 +11,14 @@ import {
   pruneMap,
   toggleIn,
   setOrDelete,
+  settleDraft,
 } from "./tabsState.js";
 
 export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
   const [dirtyPaths, setDirtyPaths] = useState(() => new Set());
   const [drafts, setDrafts] = useState(() => new Map());
+  const [savers, setSavers] = useState(() => new Map());
+  const [saveErrors, setSaveErrors] = useState(() => new Map());
   const [highlights, setHighlights] = useState([]);
   const [flashcards, setFlashcards] = useState([]);
   const [tags, setTags] = useState([]);
@@ -46,6 +42,8 @@ export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
     applyMeta({});
   }
 
+  if (activeTab && !savers.has(activeTab)) setSavers(setOrDelete(savers, activeTab, createHighlightSaver()));
+
   const [prevRelocation, setPrevRelocation] = useState(relocation);
   if (prevRelocation !== relocation) {
     setPrevRelocation(relocation);
@@ -53,6 +51,8 @@ export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
       const { from, to } = relocation;
       setDirtyPaths((set) => relocateSet(set, from, to));
       setDrafts((map) => relocateMap(map, from, to));
+      setSavers((map) => relocateMap(map, from, to));
+      setSaveErrors((map) => relocateMap(map, from, to));
     }
   }
 
@@ -62,6 +62,8 @@ export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
     const openSet = new Set(openTabs.map((tab) => tab.path));
     setDirtyPaths((set) => pruneSet(set, openSet));
     setDrafts((map) => pruneMap(map, openSet));
+    setSavers((map) => pruneMap(map, openSet));
+    setSaveErrors((map) => pruneMap(map, openSet));
   }
 
   const refreshSidecar = useCallback(
@@ -85,20 +87,44 @@ export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
   const handleTagsChange = useCallback(
     async (newTags, newExcludedTags) => {
       if (!activeTab) return;
-      const meta = (await readFile(activeTab)).metadata ?? {};
-      await updateMetadata(
-        activeTab,
-        { ...meta, tags: newTags, excludedTags: newExcludedTags },
-        false,
-      );
-      setTags(newTags);
-      setExcludedTags(newExcludedTags);
+      const saved = await mergeMetadata(activeTab, (meta) => ({
+        ...meta,
+        tags: mergeSet(tags, newTags, meta.tags ?? []),
+        excludedTags: mergeSet(excludedTags, newExcludedTags, meta.excludedTags ?? []),
+      }));
+      setTags(saved.tags ?? []);
+      setExcludedTags(saved.excludedTags ?? []);
     },
-    [activeTab],
+    [activeTab, tags, excludedTags],
   );
+
+  const handleDirtyChange = useCallback(
+    (path, isDirty) => setDirtyPaths((set) => toggleIn(set, path, isDirty)),
+    [],
+  );
+
+  const handleSaveState = useCallback(
+    (path, err, saving = false) => {
+      setSaveErrors((map) => setOrDelete(map, path, err ? err.message : undefined));
+      handleDirtyChange(path, saving || !!err);
+    },
+    [handleDirtyChange],
+  );
+
+  const discardChanges = (path) => {
+    savers.get(path)?.discard();
+    setDrafts((map) => setOrDelete(map, path, undefined));
+    handleSaveState(path, null);
+    setDataVersion((v) => v + 1);
+    refreshSidecar(path);
+  };
 
   return {
     dirtyPaths,
+    savers,
+    saveErrors,
+    handleSaveState,
+    discardChanges,
     drafts,
     highlights,
     flashcards,
@@ -110,12 +136,13 @@ export default function useDocumentEditor({ activeTab, openTabs, relocation }) {
     dataVersion,
     refreshSidecar,
     handleTagsChange,
-    handleDirtyChange: useCallback(
-      (path, isDirty) => setDirtyPaths((set) => toggleIn(set, path, isDirty)),
+    handleDirtyChange,
+    handleDraftChange: useCallback(
+      (path, draft) => setDrafts((map) => setOrDelete(map, path, draft)),
       [],
     ),
-    handleDraftChange: useCallback(
-      (path, content) => setDrafts((map) => setOrDelete(map, path, content)),
+    handleDraftSaved: useCallback(
+      (path, saved) => setDrafts((map) => settleDraft(map, path, saved)),
       [],
     ),
     handleHighlightsChange: useCallback(

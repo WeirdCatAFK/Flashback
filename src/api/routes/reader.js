@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import path from 'path';
-import reader from '../access/orchestration/mcpReader.js';
-import readProgress from '../access/orchestration/readProgress.js';
+import * as McpReader from '../access/modules/mcpReader.js';
+import * as ReadProgress from '../access/modules/readProgress.js';
 
 const router = Router();
 const norm = (p) => (p ? path.normalize(p) : p);
@@ -12,14 +12,12 @@ const catchError = (fn) => (req, res, next) =>
         next(err);
     });
 
-/** A document's pagination unit and total, without extracting anything. */
 router.get('/info', catchError(async (req, res) => {
     const relPath = norm(req.query.path);
     if (!relPath) return res.status(400).json({ error: 'path required' });
-    res.json(await reader.info(relPath));
+    res.json(await McpReader.info(relPath));
 }));
 
-/** A page of extracted text, addressed by the format's native unit. */
 router.get('/read', catchError(async (req, res) => {
     const relPath = norm(req.query.path);
     if (!relPath) return res.status(400).json({ error: 'path required' });
@@ -35,7 +33,7 @@ router.get('/read', catchError(async (req, res) => {
 
     let bound = null;
     if (req.query.upTo === 'progress') {
-        bound = await readProgress.readingBound(relPath, { readerInfo: await reader.info(relPath) });
+        bound = await ReadProgress.readingBound(relPath, { readerInfo: await McpReader.info(relPath) });
         if (bound.maxOffset != null) {
             const from = Number(opts.offset ?? 0);
             if (from >= bound.maxOffset) {
@@ -59,7 +57,7 @@ router.get('/read', catchError(async (req, res) => {
         }
     }
 
-    const data = await reader.read(relPath, opts);
+    const data = await McpReader.read(relPath, opts);
     if (bound) {
         data.boundedBy = bound;
         const reached = bound.maxOffset != null
@@ -70,38 +68,34 @@ router.get('/read', catchError(async (req, res) => {
     res.json(data);
 }));
 
-/** Every image in an EPUB section. */
 router.get('/images', catchError(async (req, res) => {
     const relPath = norm(req.query.path);
     if (!relPath) return res.status(400).json({ error: 'path required' });
-    res.json(await reader.images(relPath));
+    res.json(await McpReader.images(relPath));
 }));
 
-/** One EPUB image's bytes. */
 router.get('/image', catchError(async (req, res) => {
     const relPath = norm(req.query.path);
     const { href } = req.query;
     if (!relPath || !href) return res.status(400).json({ error: 'path and href required' });
-    const { buffer, mediaType, name } = await reader.imageBuffer(relPath, href);
+    const { buffer, mediaType, name } = await McpReader.imageBuffer(relPath, href);
     res.type(mediaType || 'application/octet-stream');
     res.set('Cache-Control', 'private, max-age=3600');
     res.set('Content-Disposition', `inline; filename="${encodeURIComponent(name)}"`);
     res.send(buffer);
 }));
 
-/** Every asset a document carries, cached or still on the web. */
 router.get('/media', catchError(async (req, res) => {
     const relPath = norm(req.query.path);
     if (!relPath) return res.status(400).json({ error: 'path required' });
-    res.json(await reader.media(relPath));
+    res.json(await McpReader.media(relPath));
 }));
 
-/** One cached asset's bytes; refuses anything not yet saved. */
 router.get('/media-file', catchError(async (req, res) => {
     const relPath = norm(req.query.path);
     const { href } = req.query;
     if (!relPath || !href) return res.status(400).json({ error: 'path and href required' });
-    const { buffer, mediaType, name } = await reader.mediaBuffer(relPath, href);
+    const { buffer, mediaType, name } = await McpReader.mediaBuffer(relPath, href);
     res.type(mediaType || 'application/octet-stream');
     res.set('Cache-Control', 'private, max-age=3600');
     res.set('Content-Disposition', `inline; filename="${encodeURIComponent(name)}"`);

@@ -1,20 +1,14 @@
-/**
- * A clip's lifecycle: load the sidecar, paint the body imperatively (so the
- * injected <mark>s survive re-renders), re-apply its highlights, serve the
- * highlight command contract, and save the sidecar on Ctrl+S. Saving is
- * sidecar-only — the clip body is written by saveClipAsset, never here.
- */
-
 import { useState, useEffect, useRef } from 'react';
-import { readFile, updateMetadata } from '../../../../api/documents';
+import { readFile } from '../../../../api/documents';
 import { useT } from '../../../../translations/index';
 import { generateHighlightId } from '../highlightId.js';
+import { useHighlightSave } from '../useHighlightSave';
 import { rewriteMedia } from './media.js';
 import { applyHighlight, selectionOffsets, wrapOffsets, unwrap, highlightIdAtSelection, recolor } from './clipHighlights.js';
 
 const QUOTE_MAX = 240;
 
-export default function useClipDocument({ path, reloadTick, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh }) {
+export default function useClipDocument({ path, reloadTick, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState }) {
   const { t } = useT();
   const [source, setSource] = useState(null);
   const [highlights, setHighlights] = useState([]);
@@ -22,8 +16,6 @@ export default function useClipDocument({ path, reloadTick, saveRef, highlightRe
   const [error, setError] = useState(null);
   const [empty, setEmpty] = useState(false);
   const bodyRef = useRef(null);
-  const pathRef = useRef(path);
-  pathRef.current = path;
   const highlightsRef = useRef(highlights);
   highlightsRef.current = highlights;
   const currentHlRef = useRef(null);
@@ -42,7 +34,7 @@ export default function useClipDocument({ path, reloadTick, saveRef, highlightRe
 
     readFile(path).then(({ content, metadata }) => {
       if (!mounted) return;
-      const hls = metadata?.highlights ?? [];
+      const hls = saver.load(metadata?.highlights ?? []);
       const isEmpty = !metadata?.source && !(content && content.trim());
       setSource(metadata?.source ?? null);
       setAll(hls);
@@ -69,23 +61,22 @@ export default function useClipDocument({ path, reloadTick, saveRef, highlightRe
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, reloadTick]);
 
-  const saveHandlerRef = useRef(null);
-  saveHandlerRef.current = async () => {
-    const savedPath = pathRef.current;
-    if (loadedPathRef.current !== savedPath) return;
-    try {
-      let baseMeta = {};
-      try { baseMeta = (await readFile(savedPath)).metadata ?? {}; } catch { }
-      const nextMeta = { ...baseMeta, highlights: highlightsRef.current };
-      await updateMetadata(savedPath, nextMeta);
-      onHighlightsChange?.(savedPath, highlightsRef.current);
-      onSidecarRefresh?.(savedPath, nextMeta);
-    } catch { }
+  const show = (next) => {
+    const root = bodyRef.current;
+    if (root) {
+      const before = new Map(highlightsRef.current.map((h) => [h.id, h]));
+      const after = new Set(next.map((h) => h.id));
+      for (const id of before.keys()) if (!after.has(id)) unwrap(root, id);
+      for (const h of next) {
+        if (!before.has(h.id)) applyHighlight(root, h);
+        else if (before.get(h.id).color !== h.color) recolor(root, h.id, h.color);
+      }
+    }
+    setAll(next);
   };
 
-  useEffect(() => {
-    if (saveRef) saveRef.current = () => saveHandlerRef.current?.();
-    return () => { if (saveRef) saveRef.current = null; };
+  useHighlightSave({
+    path, saver, loadedPathRef, highlightsRef, show, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState,
   });
 
   useEffect(() => {

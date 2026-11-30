@@ -1,13 +1,11 @@
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'path';
-import Media from '../access/orchestration/media.js';
-import Documents from '../access/orchestration/documents.js';
+import * as Media from '../access/modules/media.js';
+import * as Documents from '../access/modules/documents.js';
 
 const router = Router();
-const media = new Media();
-const docs = new Documents();
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fieldNestingDepth: 0 } });
 
 const norm = (p) => p ? path.normalize(p) : p;
 const isNotFound = (err) => err.message?.toLowerCase().includes('not found');
@@ -19,28 +17,25 @@ const catchError = fn => (req, res, next) =>
         next(err);
     });
 
-/** Serves one asset's bytes. */
 router.get('/', catchError(async (req, res) => {
     const { hash } = req.query;
     if (!hash) return res.status(400).json({ error: 'hash required' });
-    const entry = await media.serve(hash);
-    res.sendFile(entry.absolute_path);
+    const entry = await Media.serve(hash);
+    res.set('Cache-Control', 'private, no-cache').sendFile(entry.absolute_path);
 }));
 
-/** Every asset a document carries. */
 router.get('/list', catchError(async (req, res) => {
     const folderPath = norm(req.query.path ?? '');
-    const items = await media.list(folderPath);
+    const items = await Media.list(folderPath);
     // eslint-disable-next-line no-unused-vars
     res.json(items.map(({ absolutePath, ...rest }) => rest));
 }));
 
-/** Serves one asset by name. */
 router.get('/file', catchError((req, res) => {
     const docPath = norm(req.query.docPath);
     const { name } = req.query;
     if (!docPath || !name) return res.status(400).json({ error: 'docPath and name required' });
-    res.sendFile(media.serveByPath(docPath, name));
+    res.set('Cache-Control', 'private, no-cache').sendFile(Media.serveByPath(docPath, name));
 }));
 
 const VANILLA_MEDIA_FIELDS = {
@@ -55,7 +50,6 @@ const vanillaUpload = upload.fields([
     ...Object.keys(VANILLA_MEDIA_FIELDS).map((name) => ({ name, maxCount: 1 })),
 ]);
 
-/** Attaches an asset to a vanilla card slot. */
 router.post('/vanilla', vanillaUpload, catchError(async (req, res) => {
     const files = req.files || {};
     const { docPath } = req.body;
@@ -72,7 +66,7 @@ router.post('/vanilla', vanillaUpload, catchError(async (req, res) => {
             if (f) mediaItems.push({ buffer: f.buffer, originalName: f.originalname, ...meta });
         }
 
-        const card = await docs.createFlashcard(norm(docPath), cardData, mediaItems);
+        const card = await Documents.createFlashcard(norm(docPath), cardData, mediaItems);
         return res.status(201).json({ ok: true, card });
     }
 
@@ -81,32 +75,29 @@ router.post('/vanilla', vanillaUpload, catchError(async (req, res) => {
     if (!file || !flashcardHash || !name || !type || !position) {
         return res.status(400).json({ error: 'file, docPath, flashcardHash, name, type, and position required' });
     }
-    await media.addVanillaMedia(norm(docPath), flashcardHash, file.buffer, name, type, position);
+    await Media.addVanillaMedia(norm(docPath), flashcardHash, file.buffer, name, type, position);
     res.status(201).json({ ok: true });
 }));
 
-/** Attaches an asset to a custom card. */
 router.post('/custom', upload.single('file'), catchError(async (req, res) => {
     const { docPath, flashcardHash, name } = req.body;
     if (!req.file || !docPath || !flashcardHash || !name) {
         return res.status(400).json({ error: 'file, docPath, flashcardHash, and name required' });
     }
-    await docs.addMediaToFlashcard(norm(docPath), flashcardHash, req.file.buffer, name);
+    await Documents.addMediaToFlashcard(norm(docPath), flashcardHash, req.file.buffer, name);
     res.status(201).json({ ok: true });
 }));
 
-/** Detaches an asset and deletes it when nothing else references it. */
 router.delete('/', catchError(async (req, res) => {
     const { docPath, mediaName } = req.body;
     if (!docPath || !mediaName) return res.status(400).json({ error: 'docPath and mediaName required' });
-    await media.removeMedia(norm(docPath), mediaName);
+    await Media.removeMedia(norm(docPath), mediaName);
     res.json({ ok: true });
 }));
 
-/** Re-derives the Media table from what is on disk. */
 router.post('/reconcile', catchError(async (req, res) => {
     const folderPath = norm(req.body.folderPath ?? '');
-    const orphans = await media.reconcile(folderPath);
+    const orphans = await Media.reconcile(folderPath);
     res.json({ removed: orphans.length, orphans });
 }));
 

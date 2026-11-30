@@ -1,9 +1,3 @@
-/**
- * ClipRenderer — a captured web page: its source line, the readable body with
- * highlights, and the hover-to-save button over pictures and sounds. Capabilities
- * are declared in ../registry.js; the lifecycle lives in useClipDocument.js.
- */
-
 import { useState, useRef } from 'react';
 import { setClipSource } from '../../../../api/documents';
 import SourceUrlForm from '../SourceUrlForm';
@@ -16,11 +10,11 @@ import './ClipRenderer.css';
 import '../Renderer.css';
 
 export default function ClipRenderer({
-  path, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onImagePick, initialProgress, onProgress, progressRef,
+  path, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState, onImagePick, initialProgress, onProgress, progressRef,
 }) {
   const { t } = useT();
   const [reloadTick, setReloadTick] = useState(0);
-  const doc = useClipDocument({ path, reloadTick, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh });
+  const doc = useClipDocument({ path, reloadTick, saver, saveRef, highlightRef, onHighlightsChange, onSidecarRefresh, onSaveState });
   const { bodyRef, source, loading, error, empty } = doc;
   const ready = !loading && !error && !empty;
   const media = useClipMediaActions(bodyRef, ready);

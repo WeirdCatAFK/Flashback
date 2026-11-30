@@ -1,4 +1,3 @@
-// Import migration modules here in order — never reorder or remove entries.
 import * as m001 from './migrations/001_pre_beta.js';
 import * as m002 from './migrations/002_document_links.js';
 import * as m003 from './migrations/003_system_deck.js';
@@ -16,7 +15,9 @@ import * as m014 from './migrations/014_card_health_to_progress.js';
 import * as m015 from './migrations/015_card_progress_to_progress.js';
 import * as m016 from './migrations/016_read_progress_to_progress.js';
 import * as m017 from './migrations/017_card_highlight_hash.js';
-const MIGRATIONS = [m001, m002, m003, m004, m005, m006, m007, m008, m009, m010, m011, m012, m013, m014, m015, m016, m017];
+import * as m018 from './migrations/018_format_version_table.js';
+import * as m019 from './migrations/019_diary_summaries.js';
+const MIGRATIONS = [m001, m002, m003, m004, m005, m006, m007, m008, m009, m010, m011, m012, m013, m014, m015, m016, m017, m018, m019];
 
 async function ensureVersionTable(db) {
     await db.exec(`CREATE TABLE IF NOT EXISTS SchemaVersion (
@@ -32,7 +33,11 @@ async function appliedVersions(db) {
     );
 }
 
-/** Runs all pending migrations in version order. */
+/**
+ * up() also runs for a version with no SchemaVersion row, as on a rebuilt database, so guard up() itself.
+ * Bare sqlite_master sees main only, and a bare DROP or ALTER hits the attached progress copy.
+ * Update SchemaSQL.js too. A migration that drops what an older build reads is one-way.
+ */
 export default async function runMigrations(db) {
     await ensureVersionTable(db);
     const applied = await appliedVersions(db);

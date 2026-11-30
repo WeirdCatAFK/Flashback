@@ -1,26 +1,5 @@
-/**
- * Maps an error that reached the central Express handler to an HTTP status and body.
- *
- * Pure, so `tests/httpErrors.test.js` can pin the mapping without booting a server. Every
- * router's own `catchError` hands unknown errors to `next()`, which is how a filesystem
- * error from a canonical write reaches this from any write route.
- *
- * Three families are recognised:
- *   - body-parser's `entity.too.large` → 413
- *   - a full disk or quota (`ENOSPC`, `EDQUOT`) → 507 `storage_full`; the write that hit the
- *     wall was atomic (see `files.js` `_atomicWrite`), so the file on disk is the previous one
- *   - an error carrying an integer 4xx `status` (`stale`, `path_traversal`, …) → as thrown
- * Everything else is a 500 with the message and nothing more.
- */
-
-/** @typedef {{status: number, body: {error: string, code?: string, etag?: unknown}}} ErrorResponse */
-
 const STORAGE_FULL_CODES = new Set(['ENOSPC', 'EDQUOT']);
 
-/**
- * @param {any} err
- * @returns {ErrorResponse}
- */
 export function statusForError(err) {
     if (err?.type === 'entity.too.large') {
         return { status: 413, body: { error: 'Request body too large' } };
@@ -34,5 +13,13 @@ export function statusForError(err) {
         if (err.etag !== undefined) body.etag = err.etag;
         return { status: err.status, body };
     }
+    if (isSystemError(err)) {
+        return { status: 500, body: { error: 'The server could not read or write a vault file.' } };
+    }
     return { status: 500, body: { error: err?.message ?? 'Internal server error' } };
+}
+
+/** An OS error message names absolute paths and the account's home folder, so only the server log keeps it. */
+function isSystemError(err) {
+    return typeof err?.syscall === 'string' || Number.isInteger(err?.errno);
 }

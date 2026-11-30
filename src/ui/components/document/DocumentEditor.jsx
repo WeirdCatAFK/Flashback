@@ -1,13 +1,3 @@
-/**
- * DocumentEditor — the tab bar, the reading strip, the active document's head and
- * renderer in one scroller, the floating selection toolbar, the finder (Ctrl+F) and
- * the card editor, wired together. Renderers are chosen from
- * renderers/registry.js and their capability flags read as data; the state lives
- * in useDocumentEditor.js, useSelectionToolbar.js and useHighlightActions.js.
- * ReadingBar is imported statically so it never lands in a lazy chunk, and sits
- * under the tab bar for every format.
- */
-
 import { useState, useRef, useEffect, useMemo, Suspense } from "react";
 import EditorTabBar from "./EditorTabBar";
 import SelectionToolbar from "../highlight/SelectionToolbar";
@@ -19,6 +9,7 @@ import CardBench from "../flashcard/CardBench";
 import useCardBench from "../flashcard/useCardBench";
 import { rendererFor } from "./renderers/registry";
 import ReadingBar from "./ReadingBar";
+import SaveErrorBanner from "./SaveErrorBanner";
 import { useReadProgress } from "./useReadProgress";
 import { useT } from "../../translations/index";
 import { useSession } from "../../utils/sessionContext.js";
@@ -28,7 +19,6 @@ import useSelectionToolbar from "./useSelectionToolbar";
 import useHighlightActions from "./useHighlightActions";
 import "./DocumentEditor.css";
 
-/** How long a jump waits for the smooth scroll before the passage glows, and how long it stays lit. */
 const FLASH_DELAY = 320;
 const FLASH_HOLD = 1200;
 
@@ -64,6 +54,10 @@ export default function DocumentEditor({
   );
 
   const doc = useDocumentEditor({ activeTab, openTabs, relocation });
+  const previewIsDirty = doc.dirtyPaths.has(previewTab);
+  useEffect(() => {
+    if (previewIsDirty) onTabDoubleClick?.(previewTab);
+  }, [previewIsDirty, previewTab, onTabDoubleClick]);
   const sel = useSelectionToolbar({ isActive, rendererRef });
   const actions = useHighlightActions({
     activeTab,
@@ -128,12 +122,6 @@ export default function DocumentEditor({
     />
   ) : null;
 
-  /**
-   * The card margin. Mounted here in the shared scroller, or — for a renderer that
-   * scrolls itself (`hostsHead`) — by the renderer inside its own scroller, with
-   * its own `measure`.
-   */
-  /** Jump to a passage and let it glow once it has scrolled into view. */
   const jumpAndFlash = (id) => {
     actions.jumpToHighlight(id);
     flashTimers.current.forEach(clearTimeout);
@@ -143,7 +131,6 @@ export default function DocumentEditor({
     ];
   };
 
-  /** Where each inline mark sits on the page, top to bottom, for the finder's order. */
   const domOrder = () => {
     const ids = [];
     rendererRef.current?.querySelectorAll("[data-hl]").forEach((el) => {
@@ -224,6 +211,13 @@ export default function DocumentEditor({
       <div className="doc-editor-body">
         <div className="doc-editor-content">
           {readingBar}
+          {doc.saveErrors.has(activeTab) && (
+            <SaveErrorBanner
+              error={doc.saveErrors.get(activeTab)}
+              onRetry={() => saveRef.current?.()}
+              onDiscard={() => doc.discardChanges(activeTab)}
+            />
+          )}
           <div
             key={activeTab}
             className={`doc-editor-renderer${activeRenderer.hostsHead ? " doc-editor-renderer--hosted" : ""}${activeRenderer.marginCards && marginShown ? " has-margin" : ""}`}
@@ -245,8 +239,11 @@ export default function DocumentEditor({
                 highlightRef={highlightRef}
                 onHighlightsChange={doc.handleHighlightsChange}
                 onSidecarRefresh={doc.handleSidecarRefresh}
-                draftContent={doc.drafts.get(activeTab)}
+                saver={doc.savers.get(activeTab)}
+                onSaveState={doc.handleSaveState}
+                draft={doc.drafts.get(activeTab)}
                 onDraftChange={doc.handleDraftChange}
+                onDraftSaved={doc.handleDraftSaved}
                 onNavigate={onNavigate}
                 onExternalSelection={sel.onExternalSelection}
                 onHighlightPick={sel.pick}
