@@ -62,7 +62,7 @@ router.get(
   catchError((req, res) => {
     const relPath = norm(req.query.path);
     if (!relPath) return res.status(400).json({ error: "path required" });
-    res.sendFile(Documents.absolutePath(relPath));
+    res.set('Cache-Control', 'private, no-cache').sendFile(Documents.absolutePath(relPath));
   }),
 );
 

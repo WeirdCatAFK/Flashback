@@ -21,7 +21,7 @@ router.get('/', catchError(async (req, res) => {
     const { hash } = req.query;
     if (!hash) return res.status(400).json({ error: 'hash required' });
     const entry = await Media.serve(hash);
-    res.sendFile(entry.absolute_path);
+    res.set('Cache-Control', 'private, no-cache').sendFile(entry.absolute_path);
 }));
 
 router.get('/list', catchError(async (req, res) => {
@@ -35,7 +35,7 @@ router.get('/file', catchError((req, res) => {
     const docPath = norm(req.query.docPath);
     const { name } = req.query;
     if (!docPath || !name) return res.status(400).json({ error: 'docPath and name required' });
-    res.sendFile(Media.serveByPath(docPath, name));
+    res.set('Cache-Control', 'private, no-cache').sendFile(Media.serveByPath(docPath, name));
 }));
 
 const VANILLA_MEDIA_FIELDS = {

@@ -91,7 +91,7 @@ router.put('/:hash', catchError(async (req, res) => {
 
 router.get('/:hash/cover', catchError(async (req, res) => {
     const { absPath, mime } = await Decks.coverImage(req.params.hash);
-    res.type(mime).sendFile(absPath);
+    res.type(mime).set('Cache-Control', 'private, no-cache').sendFile(absPath);
 }));
 
 router.post('/:hash/cover', (req, res, next) => coverUpload.single('file')(req, res, (err) => {

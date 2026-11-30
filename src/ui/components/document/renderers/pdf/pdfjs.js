@@ -3,7 +3,10 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-export { getDocument };
+const RANGE_BYTES = 1024 * 1024;
+
+/** Opens a PDF that pdf.js reads in ranges, as it needs them, and never as one whole download. */
+export const openPdf = (url) => getDocument({ url, disableAutoFetch: true, disableStream: true, rangeChunkSize: RANGE_BYTES });
 
 const REGION_SCALE = 2.5;
 const REGION_MAX_PX = 4096;

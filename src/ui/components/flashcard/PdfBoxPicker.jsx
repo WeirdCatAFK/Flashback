@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { readFile, rawDocumentUrl } from '../../api/documents';
-import { getDocument, renderRegion, isBoxHighlight } from '../document/renderers/pdf/pdfjs.js';
+import { openPdf, renderRegion, isBoxHighlight } from '../document/renderers/pdf/pdfjs.js';
 import { useT } from '../../translations/index';
 import { PickerShell, PickerNote, ImageTile, SectionFilter } from './MediaPickerParts';
 
@@ -13,7 +13,7 @@ export default function PdfBoxPicker({ pdfPath, onPick, onClose }) {
   useEffect(() => {
     let cancelled = false;
     const urls = [];
-    const task = getDocument({ url: rawDocumentUrl(pdfPath) });
+    const task = openPdf(rawDocumentUrl(pdfPath));
     setBoxes(null);
     setError(null);
     (async () => {

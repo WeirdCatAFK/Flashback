@@ -1,18 +1,5 @@
 import { request, sendBytes, uploadWithProgress } from "./client.js";
-import { chunkRanges, isRetryable, pollWait, PARALLEL_CHUNKS, RETRY_WAITS_MS, STALL_LIMIT_MS } from "./uploadPlan.js";
-
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function withRetries(fn, sleep) {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await fn();
-    } catch (err) {
-      if (!isRetryable(err) || attempt >= RETRY_WAITS_MS.length) throw err;
-      await sleep(RETRY_WAITS_MS[attempt]);
-    }
-  }
-}
+import { chunkRanges, isRetryable, pollWait, wait, withRetries, PARALLEL_CHUNKS, RETRY_WAITS_MS, STALL_LIMIT_MS } from "./uploadPlan.js";
 
 async function sha256(bytes) {
   const subtle = globalThis.crypto?.subtle;

@@ -13,6 +13,9 @@ const ALLOWED_HEADERS = [
     'Authorization',
     'X-Flashback-Client',
     'X-Flashback-Chunk-Sha256',
+    'Range',
+    'If-Range',
+    'If-None-Match',
 ].join(', ');
 
 const ALLOWED_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
@@ -37,7 +40,7 @@ export default (req, res, next) => {
     res.header('Access-Control-Allow-Origin', origin);
     res.header('Vary', 'Origin');
     res.header('Access-Control-Allow-Headers', ALLOWED_HEADERS);
-    res.header('Access-Control-Expose-Headers', `ETag, ${ETAG_HEADER}`);
+    res.header('Access-Control-Expose-Headers', `ETag, ${ETAG_HEADER}, Accept-Ranges, Content-Range, Content-Length`);
 
     if (req.method === 'OPTIONS') {
         res.header('Access-Control-Allow-Methods', ALLOWED_METHODS);

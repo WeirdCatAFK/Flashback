@@ -7,8 +7,8 @@ import {
   upload,
   uploadWithProgress,
   getBaseUrl,
-  getToken,
   appendToken,
+  downloadInRanges,
 } from "./client.js";
 import { applyOps, diffSidecar } from "../../shared/sidecarDiff.js";
 import { makeSplice } from "../../shared/splice.js";
@@ -224,18 +224,21 @@ export const rawDocumentUrl = (path) =>
     `${getBaseUrl()}/api/documents/raw?path=${encodeURIComponent(path)}`,
   );
 
-export async function fetchRaw(path) {
-  const token = getToken();
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const res = await fetch(
-    `${getBaseUrl()}/api/documents/raw?path=${encodeURIComponent(path)}`,
-    { headers },
-  );
-  if (!res.ok)
-    throw Object.assign(new Error(`Failed to load file (${res.status})`), {
-      status: res.status,
-    });
-  return res.arrayBuffer();
+/** shortcut: the last 2 downloaded books stay in memory, so reopening one moves a small range only. Use the Cache API to keep them across restarts. */
+const KEPT_FILES = 2;
+const keptFiles = new Map();
+
+export function fetchRaw(path) {
+  const known = keptFiles.get(path) ?? null;
+  return downloadInRanges(`/api/documents/raw?path=${encodeURIComponent(path)}`, {
+    known,
+    onDone: (copy) => {
+      keptFiles.delete(path);
+      if (!copy.etag) return;
+      keptFiles.set(path, copy);
+      if (keptFiles.size > KEPT_FILES) keptFiles.delete(keptFiles.keys().next().value);
+    },
+  });
 }
 
 export const clipYoutube = (url, parentPath = "") =>

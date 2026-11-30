@@ -5,7 +5,7 @@ import { getUiZoom } from '../../../../utils/uiZoom';
 import { findScroller } from '../scroller';
 import { useHighlightSave } from '../useHighlightSave';
 import { SCALE_DEFAULT, zoomedIn, zoomedOut, fitScale, pageAtTop, wheelScale } from './geometry.js';
-import { getDocument } from './pdfjs.js';
+import { openPdf } from './pdfjs.js';
 
 export default function usePdfDocument({ path, saver, saveRef, onHighlightsChange, onSidecarRefresh, onSaveState, initialProgress, onProgress, progressRef }) {
   const { t } = useT();
@@ -35,7 +35,7 @@ export default function usePdfDocument({ path, saver, saveRef, onHighlightsChang
     let mounted = true;
 
     Promise.all([
-      getDocument({ url: rawDocumentUrl(path) }).promise,
+      openPdf(rawDocumentUrl(path)).promise,
       readMetadata(path),
     ]).then(async ([pdf, meta]) => {
       if (!mounted) return;

@@ -1,6 +1,7 @@
 import express from "express";
 import cors from './config/cors.js';
 import morgan from "morgan";
+import compression from "compression";
 import documentsRouter from './routes/documents.js';
 import mediaRouter from './routes/media.js';
 import srsRouter from './routes/srs.js';
@@ -88,6 +89,7 @@ class api {
     // @ts-ignore — cors is a valid RequestHandler, TypeScript infers it too broadly
     this.app.use(cors);
     this.app.use(morgan(this.logFormat));
+    this.app.use(compression({ filter: (req, res) => /json/.test(String(res.getHeader('Content-Type') ?? '')) }));
     this.app.use(express.json({ limit: '50mb' }));
     this.app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
