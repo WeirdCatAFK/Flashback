@@ -268,6 +268,43 @@ describe('MCP tools', () => {
         await call('delete_flashcard', { globalHash: card.data.globalHash });
     });
 
+    describe('update_tags', () => {
+        const watching = async (fn, fake = () => null) => {
+            const real = globalThis.fetch;
+            const sent = [];
+            globalThis.fetch = async (url, opts = {}) => {
+                const method = opts.method ?? 'GET';
+                sent.push({ method, path: new URL(String(url)).pathname, body: opts.body ? JSON.parse(opts.body) : null });
+                return fake(method, new URL(String(url)).pathname) ?? real(url, opts);
+            };
+            try { return { result: await fn(), writes: sent.filter((s) => s.method !== 'GET') }; } finally { globalThis.fetch = real; }
+        };
+        const tagsOf = async () => (await call('read_document', { path: docRel })).data.metadata.tags;
+
+        it('sends only the tags that change, never the whole sidecar', async () => {
+            await call('update_tags', { path: docRel, tags: ['keep-me', 'drop-me'] });
+            const { result, writes } = await watching(() => call('update_tags', { path: docRel, tags: ['keep-me', 'add-me'] }));
+            assert.equal(result.isError, false, result.text);
+            assert.deepEqual(writes.map((w) => [w.method, w.path]), [['PATCH', '/api/documents/metadata']]);
+            assert.deepEqual(writes[0].body.ops, [{ op: 'exclude', set: 'tags', values: ['drop-me'] }, { op: 'include', set: 'tags', values: ['add-me'] }]);
+            assert.deepEqual([...await tagsOf()].sort(), ['add-me', 'keep-me']);
+        });
+
+        it('writes nothing when the tags are already as asked', async () => {
+            const { result, writes } = await watching(() => call('update_tags', { path: docRel, tags: ['add-me', 'keep-me'] }));
+            assert.equal(result.isError, false, result.text);
+            assert.deepEqual(writes, []);
+        });
+
+        it('sends the whole sidecar the old way to a server without PATCH', async () => {
+            const older = (method) => (method === 'PATCH' ? new Response(JSON.stringify({ code: 404, message: 'Url no encontrada' }), { status: 404 }) : null);
+            const { result, writes } = await watching(() => call('update_tags', { path: docRel, tags: ['older-server'] }), older);
+            assert.equal(result.isError, false, result.text);
+            assert.deepEqual(writes.map((w) => w.method), ['PATCH', 'PUT']);
+            assert.deepEqual(await tagsOf(), ['older-server']);
+        });
+    });
+
     it('list_tags reports each tag\'s reach, and rename_tag renames and removes it everywhere', async () => {
         const res = await call('update_tags', { path: docRel, tags: ['mcp-old-tag'], isFolder: false });
         assert.equal(res.isError, false, res.text);

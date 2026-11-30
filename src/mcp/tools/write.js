@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import nodePath from 'node:path';
 import { request, requestBuffer, requestWithEtag, upload } from '../client.js';
 import { DECK_COLORS } from '../../shared/deckColors.js';
+import { diffSidecar } from '../../shared/sidecarDiff.js';
 import { asText, clip as clipText } from './shape.js';
 
 const MAX_BULK = 500;
@@ -387,13 +388,22 @@ export function registerWriteTools(server) {
     },
     async ({ path, tags, isFolder }) => {
       try {
-        for (let attempt = 1; ; attempt++) {
-          const { data, etag } = await requestWithEtag('GET', `/api/documents/sidecar?path=${encodeURIComponent(path)}&isFolder=${isFolder}`);
-          try {
-            await request('PUT', '/api/documents/metadata', { path, metadata: { ...data, tags }, isFolder, ifMatch: etag ?? undefined });
-            break;
-          } catch (err) {
-            if (err.status !== 409 || err.code !== 'stale' || attempt >= 3) throw err;
+        const sidecarUrl = `/api/documents/sidecar?path=${encodeURIComponent(path)}&isFolder=${isFolder}`;
+        const { data, etag } = await requestWithEtag('GET', sidecarUrl);
+        const ops = diffSidecar({ tags: data.tags ?? [] }, { tags });
+        if (!ops.length) return asText({ ok: true, path, tags });
+        try {
+          await request('PATCH', '/api/documents/metadata', { path, isFolder, base: etag ?? null, ops });
+        } catch (err) {
+          if (err.code !== 404 && err.status !== 403) throw err;
+          for (let attempt = 1; ; attempt++) {
+            const fresh = attempt === 1 ? { data, etag } : await requestWithEtag('GET', sidecarUrl);
+            try {
+              await request('PUT', '/api/documents/metadata', { path, metadata: { ...fresh.data, tags }, isFolder, ifMatch: fresh.etag ?? undefined });
+              break;
+            } catch (putErr) {
+              if (putErr.status !== 409 || putErr.code !== 'stale' || attempt >= 3) throw putErr;
+            }
           }
         }
         return asText({ ok: true, path, tags });
