@@ -102,7 +102,7 @@ if (!args.includes('--skip-prerelease')) {
   if (runs && !prereleasePassed(runs, sha)) {
     problems.push(
       `No successful Prerelease run for ${sha.slice(0, 8)}. ` +
-      `Run it first: gh workflow run prerelease.yml --ref ${run('git rev-parse --abbrev-ref HEAD')} -f version=${kind}`
+      `Run it first: npm run pre-release -- ${kind}`
     );
   }
 }

@@ -1,6 +1,23 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { prereleasePassed } from '../../scripts/releaseChecks.js';
+import { prereleasePassed, prereleaseProblems } from '../../scripts/releaseChecks.js';
+
+describe('prereleaseProblems', () => {
+    const clean = { dirty: false, head: 'abc123', pushed: 'abc123', branch: 'main' };
+
+    it('lets a clean, pushed commit start a Prerelease', () => {
+        assert.deepEqual(prereleaseProblems(clean), []);
+    });
+
+    it('refuses uncommitted changes, because GitHub would test the commit without them', () => {
+        assert.match(prereleaseProblems({ ...clean, dirty: true }).join(' '), /not clean/);
+    });
+
+    it('refuses a commit that GitHub does not have yet', () => {
+        assert.match(prereleaseProblems({ ...clean, pushed: 'older' }).join(' '), /git push/);
+        assert.match(prereleaseProblems({ ...clean, pushed: null }).join(' '), /git push/);
+    });
+});
 
 describe('prereleasePassed', () => {
     const sha = 'abc123';
