@@ -10,7 +10,7 @@ export const THEME_VARS = [
   { key: "--color-sidebar-header", label: "Sidebar header" },
   { key: "--color-bg-reader", label: "Reader background" },
   { key: "--color-bg-desk", label: "Trainer desk" },
-  { key: "--color-bg-editor", label: "Editor theme" },
+  { key: "--color-bg-editor", label: "Light or dark" },
   { key: "--color-fg-primary", label: "Primary text" },
   { key: "--color-fg-secondary", label: "Secondary text" },
   { key: "--color-fg-tertiary", label: "Dimmed text" },
@@ -31,6 +31,13 @@ export const THEME_VARS = [
   { key: "--color-review-hard", label: "Review · Hard" },
   { key: "--color-review-good", label: "Review · Good" },
   { key: "--color-review-easy", label: "Review · Easy" },
+  { key: "--color-graph-bg", label: "Graph · Background" },
+  { key: "--color-graph-label", label: "Graph · Labels" },
+  { key: "--color-graph-outline", label: "Graph · Label outline" },
+  { key: "--color-graph-outline-on", label: "Graph · Outline labels", options: ["on", "off"] },
+  { key: "--color-graph-ring", label: "Graph · Node ring" },
+  { key: "--color-graph-ring-on", label: "Graph · Ring nodes", options: ["on", "off"] },
+  { key: "--color-graph-link-style", label: "Graph · Link style", options: ["neutral", "ink", "kind", "blend"] },
   { key: "--color-graph-edge", label: "Graph · Resting links" },
   { key: "--color-graph-document", label: "Graph · Document" },
   { key: "--color-graph-folder", label: "Graph · Folder" },
@@ -53,12 +60,12 @@ export const THEME_VARS = [
   { key: "--color-kraft", label: "Box · Kraft" },
   { key: "--color-kraft-edge", label: "Box · Kraft edge" },
   { key: "--color-kraft-print", label: "Box · Count" },
-  { key: "--color-box-slate", label: "Deck box · Slate" },
-  { key: "--color-box-sage", label: "Deck box · Sage" },
-  { key: "--color-box-ochre", label: "Deck box · Ochre" },
-  { key: "--color-box-brick", label: "Deck box · Brick" },
-  { key: "--color-box-plum", label: "Deck box · Plum" },
-  { key: "--color-box-ink", label: "Deck box · Ink" },
+  { key: "--color-box-slate", label: "Deck cover · 1" },
+  { key: "--color-box-sage", label: "Deck cover · 2" },
+  { key: "--color-box-ochre", label: "Deck cover · 3" },
+  { key: "--color-box-brick", label: "Deck cover · 4" },
+  { key: "--color-box-plum", label: "Deck cover · 5" },
+  { key: "--color-box-ink", label: "Deck cover · 6" },
   { key: "--color-danger", label: "Danger / error" },
   { key: "--color-danger-bg", label: "Danger background", type: "text" },
   { key: "--color-on-danger", label: "Text on danger" },
@@ -128,14 +135,20 @@ function toHex(color) {
   }
 }
 
-export function resolvedThemeColors() {
-  const style = getComputedStyle(document.documentElement);
-  return Object.fromEntries(
-    THEME_VARS.map(({ key, type }) => {
+/** Reads the active theme, or the built-in `themeId` through a hidden probe element. */
+export function resolvedThemeColors(themeId) {
+  const probe = themeId ? document.body.appendChild(Object.assign(document.createElement("div"), { hidden: true })) : null;
+  probe?.setAttribute("data-theme", themeId);
+  const style = getComputedStyle(probe ?? document.documentElement);
+  const colors = Object.fromEntries(
+    THEME_VARS.map(({ key, type, options }) => {
       const raw = style.getPropertyValue(key).trim();
       if (key === "--color-bg-editor") return [key, raw || "dark"];
       if (type === "text") return [key, raw || ""];
+      if (options) return [key, options.includes(raw) ? raw : options[0]];
       return [key, toHex(raw)];
     }),
   );
+  probe?.remove();
+  return colors;
 }

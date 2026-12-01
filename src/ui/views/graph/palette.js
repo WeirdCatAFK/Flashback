@@ -21,7 +21,10 @@ export function readGraphPalette() {
       link: getCSSVar('--color-graph-link'),
     },
     edge: getCSSVar('--color-graph-edge'),
-    bg: getCSSVar('--color-bg-base'),
-    label: getCSSVar('--color-fg-secondary'),
+    bg: getCSSVar('--color-graph-bg'),
+    label: getCSSVar('--color-graph-label'),
+    outline: getCSSVar('--color-graph-outline-on') === 'off' ? null : getCSSVar('--color-graph-outline'),
+    ring: getCSSVar('--color-graph-ring-on') === 'off' ? null : getCSSVar('--color-graph-ring'),
+    linkStyle: getCSSVar('--color-graph-link-style') || 'neutral',
   };
 }

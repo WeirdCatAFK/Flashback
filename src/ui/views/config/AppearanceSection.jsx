@@ -3,7 +3,8 @@ import Stepper from '../../components/base/Stepper';
 import Toggle from '../../components/base/Toggle';
 import { treeIconsOn, setTreeIcons } from '../../utils/treeIcons.js';
 import { coverMotionOn, setCoverMotion } from '../../utils/coverMotion.js';
-import { themeLabel } from '../../utils/themes';
+import { themeLabel, LIGHT_THEMES, isLightCustom } from '../../utils/themes';
+import { loadCustomThemes } from '../../utils/customThemes';
 import { useT } from '../../translations/index';
 import { LanguagePicker } from '../../translations/components.jsx';
 import ConfigRow from './ConfigRow';
@@ -17,22 +18,29 @@ export default function AppearanceSection({ theme, onThemeChange, allThemes, zoo
   const [treeIcons, setTreeIconsState] = useState(treeIconsOn);
   const [coverMotion, setCoverMotionState] = useState(coverMotionOn);
   const current = theme ?? 'light-workbench';
+  const lightCustom = new Set(loadCustomThemes().filter(isLightCustom).map((c) => c.name));
+  const isLight = (id) => LIGHT_THEMES.includes(id) || lightCustom.has(id);
 
   return (
     <>
       <ConfigRow id="theme" stack>
-        <div className="cf-themes" role="radiogroup" aria-label={t('Theme')}>
-          {allThemes.map((id) => (
-            <button key={id} type="button" role="radio" aria-checked={id === current} className="cf-theme" onClick={() => onThemeChange(id)}>
-              <span className="cf-theme__swatch" data-theme={id} aria-hidden="true">
-                <i className="cf-theme__card" />
-                <i className="cf-theme__line" />
-                <i className="cf-theme__accent" />
-              </span>
-              <span className="cf-theme__name">{themeLabel(t, id)}</span>
-            </button>
-          ))}
-        </div>
+        {[[t('Light'), allThemes.filter(isLight)], [t('Dark'), allThemes.filter((id) => !isLight(id))]].map(([label, ids]) => (
+          <div key={label} role="radiogroup" aria-label={label}>
+            <div className="cf-group__label">{label}</div>
+            <div className="cf-themes">
+              {ids.map((id) => (
+                <button key={id} type="button" role="radio" aria-checked={id === current} className="cf-theme" onClick={() => onThemeChange(id)}>
+                  <span className="cf-theme__swatch" data-theme={id} aria-hidden="true">
+                    <i className="cf-theme__card" />
+                    <i className="cf-theme__line" />
+                    <i className="cf-theme__accent" />
+                  </span>
+                  <span className="cf-theme__name">{themeLabel(t, id)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </ConfigRow>
 
       <ConfigRow id="themeEditor">

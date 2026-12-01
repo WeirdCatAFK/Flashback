@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { THEMES } from './themes.js';
+import { THEMES, themeLabel } from './themes.js';
 import { useT } from '../translations/index';
 import { THEME_VARS, saveCustomTheme, deleteCustomTheme, loadCustomThemes, resolvedThemeColors, themeRule } from './customThemes.js';
 import { DARK_DEFAULTS, PREVIEW_THEME } from '../views/config/themeDefaults.js';
@@ -25,12 +25,15 @@ export default function useThemeEditor({ onSaved, onThemeChange, currentTheme })
     try { return JSON.parse(localStorage.getItem(KEYS.colors)) ?? DARK_DEFAULTS; } catch { return DARK_DEFAULTS; }
   });
   const [editing, setEditing] = useState(() => localStorage.getItem(KEYS.editing) ?? null);
-  const [importText, setImportText] = useState('');
+  const [draft, setDraft] = useState(null);
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [importError, setImportError] = useState(null);
   const [previewing, setPreviewing] = useState(() => !!document.getElementById(PREVIEW_STYLE_ID));
 
-  const persistName = (v) => { localStorage.setItem(KEYS.name, v); setName(v); };
-  const persistColors = (v) => { localStorage.setItem(KEYS.colors, JSON.stringify(v)); setColors(v); };
+  // Any change from the form drops the JSON draft, so the JSON box shows the new state.
+  const persistName = (v) => { localStorage.setItem(KEYS.name, v); setName(v); setDraft(null); setImportError(null); };
+  const persistColors = (v) => { localStorage.setItem(KEYS.colors, JSON.stringify(v)); setColors(v); setDraft(null); setImportError(null); };
   const persistEditing = (v) => {
     if (v) localStorage.setItem(KEYS.editing, v); else localStorage.removeItem(KEYS.editing);
     setEditing(v);
@@ -65,6 +68,22 @@ export default function useThemeEditor({ onSaved, onThemeChange, currentTheme })
     if (previewing) applyPreview(next);
   };
 
+  const startNew = (baseTheme) => {
+    const next = resolvedThemeColors(baseTheme);
+    persistName('');
+    persistEditing(null);
+    persistColors(next);
+    if (previewing) applyPreview(next);
+  };
+
+  const seedFromCurrent = () => {
+    if (currentTheme === PREVIEW_THEME) { persistColors(resolvedThemeColors()); return; }
+    if (loadCustomThemes().some((custom) => custom.name === currentTheme)) { loadExisting(currentTheme); return; }
+    persistColors(resolvedThemeColors());
+    persistName(themeLabel(t, currentTheme));
+    persistEditing(null);
+  };
+
   const leave = () => { if (previewing) stopPreview(); };
 
   const loadExisting = (themeName) => {
@@ -77,19 +96,57 @@ export default function useThemeEditor({ onSaved, onThemeChange, currentTheme })
 
   const exportText = JSON.stringify({ name: name.trim() || 'my-theme', colors }, null, 2);
 
-  const importTheme = () => {
-    setImportError(null);
+  const applyJson = (text) => {
+    const theme = parseThemeImport(text, t);
+    persistName(theme.name);
+    persistColors(theme.colors);
+    if (previewing) applyPreview(theme.colors);
+    return theme;
+  };
+
+  const importTheme = (text) => {
     try {
-      const theme = parseThemeImport(importText, t);
-      persistName(theme.name);
-      persistColors(theme.colors);
-      if (previewing) applyPreview(theme.colors);
+      applyJson(text);
       persistEditing(null);
-      setImportText('');
     } catch (err) {
       setImportError(err.message);
     }
   };
+
+  /** Typing in the JSON box: valid JSON updates the form at once; invalid JSON waits, with its error. */
+  const editJson = (text) => {
+    try {
+      const theme = applyJson(text);
+      if (theme.name !== editing) persistEditing(null);
+      setDraft(text);
+    } catch (err) {
+      setDraft(text);
+      setImportError(err.message);
+    }
+  };
+
+  const tidyJson = () => { if (!importError) setDraft(null); };
+
+  const importFile = async (file) => {
+    if (file) importTheme(await file.text());
+  };
+
+  const downloadExport = () => {
+    const url = URL.createObjectURL(new Blob([exportText], { type: 'application/json' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: `${name.trim() || 'my-theme'}.json` });
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const copyExport = async () => {
+    await navigator.clipboard.writeText(exportText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  const toggleJson = () => setJsonOpen(!jsonOpen);
+
+  const loadExample = () => importTheme(JSON.stringify({ name: 'my-theme', colors: resolvedThemeColors('light-workbench') }));
 
   const save = () => {
     const trimmed = name.trim();
@@ -112,10 +169,9 @@ export default function useThemeEditor({ onSaved, onThemeChange, currentTheme })
   const isNameTaken = THEMES.includes(name.trim()) && name.trim() !== '';
 
   return {
-    name, colors, editing, importText, importError, previewing, exportText, isNameTaken,
+    name, colors, editing, jsonText: draft ?? exportText, importError, previewing, isNameTaken, jsonOpen, copied,
     canSave: !!name.trim() && !isNameTaken,
-    setName: persistName, setColor, setImportText, leave, togglePreview, loadExisting, importTheme, save, remove,
-    seedFromCurrent: () => persistColors(resolvedThemeColors()),
-    copyExport: () => navigator.clipboard.writeText(exportText),
+    setName: persistName, setColor, startNew, editJson, tidyJson, leave, togglePreview, loadExisting, importTheme, importFile, toggleJson, loadExample, downloadExport, copyExport, save, remove,
+    seedFromCurrent,
   };
 }

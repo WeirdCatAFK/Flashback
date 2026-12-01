@@ -42,16 +42,86 @@ export const restAlphaFor = (linkCount) => Math.max(0.07, Math.min(0.30, 6 / Mat
 
 export const linkWidthFor = (linkCount) => (linkCount > 1200 ? 0.7 : 1.1);
 
+/** A theme's resting-link style: neutral (the edge colour), ink (faint label colour), kind (the relation's colour) or blend (source to target). */
+export const LINK_STYLES = ['neutral', 'ink', 'kind', 'blend'];
+/** A blended link is drawn as this many flat steps, so all links share a few colours and batch into a few strokes. */
+export const BLEND_STEPS = 4;
+
 export function linkColorsFor(colors, restAlpha) {
+  const style = colors.linkStyle;
+  const alpha = style === 'ink' ? restAlpha * 0.55 : restAlpha;
   const out = {};
   for (const [relation, base] of Object.entries(colors.links)) {
+    const rest = style === 'kind' || style === 'blend' ? base : style === 'ink' ? colors.label : colors.edge;
     out[relation] = {
-      normal: withAlpha(colors.edge, restAlpha),
+      normal: withAlpha(rest, alpha),
       focused: withAlpha(base, 0.75),
-      dim: withAlpha(colors.edge, restAlpha * 0.3),
+      dim: withAlpha(rest, alpha * 0.3),
+      alpha,
     };
   }
   return out;
+}
+
+const hexRgb = (color) => {
+  const hex = color.trim().replace('#', '');
+  const full = hex.length === 3 ? hex.split('').map((x) => x + x).join('') : hex;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+};
+const stepColors = new Map();
+
+function blendStep(from, to, i, alpha) {
+  const key = `${from}|${to}|${i}|${alpha}`;
+  let style = stepColors.get(key);
+  if (!style) {
+    const k = (i + 0.5) / BLEND_STEPS;
+    const [a, b] = [hexRgb(from), hexRgb(to)];
+    style = `rgba(${a.map((v, j) => Math.round(lerp(v, b[j], k))).join(',')},${alpha})`;
+    if (stepColors.size > 4096) stepColors.clear();
+    stepColors.set(key, style);
+  }
+  return style;
+}
+
+export function paintBlendLinks(ctx, globalScale, { links, colors, linkColors, focusedIds, width }) {
+  const batches = new Map();
+  const add = (style, dash, x0, y0, x1, y1) => {
+    const key = dash ? `${style}|dash` : style;
+    let batch = batches.get(key);
+    if (!batch) batches.set(key, (batch = { style, dash, segs: [] }));
+    batch.segs.push(x0, y0, x1, y1);
+  };
+  for (const link of links ?? []) {
+    const { source: s, target: t } = link;
+    if (!isFinite(s?.x) || !isFinite(s?.y) || !isFinite(t?.x) || !isFinite(t?.y)) continue;
+    const c = linkColors[link.relation] ?? linkColors.connection;
+    const dash = linkDash(link);
+    if (focusedIds && (focusedIds.has(nodeId(s)) || focusedIds.has(nodeId(t)))) {
+      add(c.focused, dash, s.x, s.y, t.x, t.y);
+      continue;
+    }
+    const alpha = focusedIds ? c.alpha * 0.3 : c.alpha;
+    const from = colors.nodes[s.type] ?? colors.nodes.Document;
+    const to = colors.nodes[t.type] ?? colors.nodes.Document;
+    for (let i = 0; i < BLEND_STEPS; i++) {
+      const k0 = i / BLEND_STEPS, k1 = (i + 1) / BLEND_STEPS;
+      add(blendStep(from, to, i, alpha), dash,
+        lerp(s.x, t.x, k0), lerp(s.y, t.y, k0), lerp(s.x, t.x, k1), lerp(s.y, t.y, k1));
+    }
+  }
+  ctx.save();
+  ctx.lineWidth = width / globalScale;
+  for (const { style, dash, segs } of batches.values()) {
+    ctx.setLineDash(dash ?? []);
+    ctx.strokeStyle = style;
+    ctx.beginPath();
+    for (let i = 0; i < segs.length; i += 4) {
+      ctx.moveTo(segs[i], segs[i + 1]);
+      ctx.lineTo(segs[i + 2], segs[i + 3]);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function linkColor(link, linkColors, focusedIds) {
@@ -63,7 +133,7 @@ export function linkColor(link, linkColors, focusedIds) {
 
 export const linkDash = (link) => (link.relation === 'disconnection' ? [2, 3] : null);
 
-export const newAnimState = () => ({ alpha: {}, scale: {}, enter: {} });
+export const newAnimState = () => ({ alpha: {}, scale: {}, enter: {}, labels: [] });
 
 export function paintNode(node, ctx, globalScale, state) {
   if (!isFinite(node.x) || !isFinite(node.y)) return;
@@ -117,18 +187,37 @@ export function paintNode(node, ctx, globalScale, state) {
   ctx.arc(node.x, node.y, r, 0, 2 * Math.PI);
   ctx.fillStyle = color;
   ctx.fill();
+  if (colors.ring) {
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = colors.ring;
+    ctx.stroke();
+  }
 
   const showLabel = isSelected || isHovered || (node.type !== 'Flashcard' && globalScale >= labelMinScale);
-  if (showLabel) {
-    ctx.globalAlpha = effectiveAlpha;
-    const fontSize = Math.min(14, Math.max(10, 12 / globalScale));
-    ctx.font = `${fontSize}px 'Didact Gothic', 'Noto Sans', system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = colors.label;
-    ctx.fillText(node.name, node.x, node.y + r + 2);
-  }
+  if (showLabel) anim.labels.push({ name: node.name, x: node.x, y: node.y + r + 2, alpha: effectiveAlpha });
   ctx.globalAlpha = 1;
+}
+
+/** Draws the labels paintNode queued, after every node, so no node covers a label. Empties the queue for the next frame. */
+export function paintLabels(ctx, globalScale, { colors, anim }) {
+  const fontSize = Math.min(14, Math.max(10, 12 / globalScale));
+  ctx.save();
+  ctx.font = `${fontSize}px 'Didact Gothic', 'Noto Sans', system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = fontSize / 4;
+  for (const { name, x, y, alpha } of anim.labels) {
+    ctx.globalAlpha = alpha;
+    if (colors.outline) {
+      ctx.strokeStyle = colors.outline;
+      ctx.strokeText(name, x, y);
+    }
+    ctx.fillStyle = colors.label;
+    ctx.fillText(name, x, y);
+  }
+  ctx.restore();
+  anim.labels.length = 0;
 }
 
 export function paintHalos(ctx, { nodes, colors, blendMode, bloom, anim }) {

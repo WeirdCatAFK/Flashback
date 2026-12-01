@@ -1,5 +1,10 @@
-export const THEMES = [
+export const LIGHT_THEMES = [
   "light-workbench",
+  "bauhaus-on-plaster",
+  "herbarium",
+];
+
+export const DARK_THEMES = [
   "dark-workbench",
   "dark-workbench-lamp",
   "dark-cherry",
@@ -10,9 +15,16 @@ export const THEMES = [
   "focus-blue-lamp",
 ];
 
+export const THEMES = [...LIGHT_THEMES, ...DARK_THEMES];
+
+/** A custom theme is light when its Light/Dark switch (`--color-bg-editor`) says so. */
+export const isLightCustom = (custom) => custom.colors?.["--color-bg-editor"] === "light";
+
 export function themeLabel(t, id) {
   switch (id) {
     case "light-workbench": return t("Light workbench");
+    case "bauhaus-on-plaster": return t("Bauhaus on plaster");
+    case "herbarium": return t("Herbarium");
     case "dark-workbench": return t("Dark workbench · Focus");
     case "dark-workbench-lamp": return t("Dark workbench · Lamp");
     case "dark-cherry": return t("Dark cherry · Focus");

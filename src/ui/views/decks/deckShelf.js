@@ -23,17 +23,11 @@ export function newDeckName(decks, t) {
   }
 }
 
+/** The label names a cover by its slot, because a theme derives or sets its colour freely. The stored id stays the slot's old hue name. */
 export function colorName(id, t) {
-  switch (id) {
-    case 'slate': return t('Slate');
-    case 'sage': return t('Sage');
-    case 'ochre': return t('Ochre');
-    case 'brick': return t('Brick');
-    case 'plum': return t('Plum');
-    case 'ink': return t('Ink');
-    case 'kraft': return t('Kraft');
-    default: return id;
-  }
+  if (id === 'kraft') return t('Kraft');
+  const slot = DECK_COLORS.indexOf(id);
+  return slot >= 0 ? t('Cover {n}', { n: slot + 1 }) : id;
 }
 
 export const colorOptions = (t) => DECK_COLORS.map((id) => ({ id, label: colorName(id, t) }));

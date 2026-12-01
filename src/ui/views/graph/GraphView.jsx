@@ -7,8 +7,8 @@ import useThemeVersion from '../../hooks/useThemeVersion';
 import { useT } from '../../translations/index';
 import { applyVisibility, focusedIdsFor, neighborGroupsFor } from './graphData.js';
 import {
-  paintNode, paintHalos, newAnimState, blendModeFor, labelMinScaleFor, restAlphaFor, linkWidthFor,
-  linkColorsFor, linkColor, linkDash,
+  paintNode, paintHalos, paintLabels, newAnimState, blendModeFor, labelMinScaleFor, restAlphaFor, linkWidthFor,
+  linkColorsFor, linkColor, linkDash, paintBlendLinks,
 } from './paint.js';
 import { readGraphPalette } from './palette.js';
 import { downloadBlob } from '../../utils/download.js';
@@ -98,9 +98,17 @@ export default function GraphView({ isActive = false, onNavigate, viewingAccount
     colors, focusedIds, selectedId: selected?.id, hoveredId: hovered?.id, labelMinScale, anim: animRef.current,
   }), [colors, focusedIds, selected, hovered, labelMinScale]);
 
-  const haloPainter = useCallback((ctx) => paintHalos(ctx, {
-    nodes: visibleData?.nodes, colors, blendMode, bloom, anim: animRef.current,
-  }), [visibleData, colors, blendMode, bloom]);
+  const blendLinks = colors.linkStyle === 'blend';
+  const labelPainter = useCallback((ctx, globalScale) => paintLabels(ctx, globalScale, { colors, anim: animRef.current }), [colors]);
+  const underPainter = useCallback((ctx, globalScale) => {
+    animRef.current.labels.length = 0;
+    paintHalos(ctx, { nodes: visibleData?.nodes, colors, blendMode, bloom, anim: animRef.current });
+    if (blendLinks) {
+      paintBlendLinks(ctx, globalScale, {
+        links: visibleData?.links, colors, linkColors, focusedIds, width: linkWidthFor(linkCount),
+      });
+    }
+  }, [visibleData, colors, blendMode, bloom, blendLinks, linkColors, focusedIds, linkCount]);
 
   const getLinkColor = useCallback((link) => linkColor(link, linkColors, focusedIds), [linkColors, focusedIds]);
 
@@ -174,10 +182,12 @@ export default function GraphView({ isActive = false, onNavigate, viewingAccount
               nodeRelSize={7}
               nodeCanvasObjectMode={NODE_PAINT_MODE}
               nodeCanvasObject={nodePainter}
-              onRenderFramePre={haloPainter}
+              onRenderFramePre={underPainter}
+              onRenderFramePost={labelPainter}
               autoPauseRedraw={!animating}
               cooldownTime={nodeCount > 800 ? 8000 : 15000}
               linkColor={getLinkColor}
+              linkVisibility={!blendLinks}
               linkLineDash={linkDash}
               linkWidth={linkWidthFor(linkCount)}
               d3AlphaDecay={nodeCount > 800 ? 0.05 : 0.0228}

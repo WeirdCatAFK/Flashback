@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGraphData, applyVisibility, focusedIdsFor, neighborGroupsFor, nodeDisplayName } from '../../src/ui/views/graph/graphData.js';
 import { escapeHtml, exportJson, datestamp } from '../../src/ui/views/graph/export.js';
-import { withAlpha, luminance, blendModeFor, restAlphaFor, labelMinScaleFor, lerp } from '../../src/ui/views/graph/paint.js';
+import { withAlpha, luminance, blendModeFor, restAlphaFor, labelMinScaleFor, lerp, linkColorsFor, paintBlendLinks, BLEND_STEPS } from '../../src/ui/views/graph/paint.js';
 import { degreeMap, chargeFor } from '../../src/ui/views/graph/forces.js';
 import { HALO_BASE, HALO_MAX } from '../../src/ui/views/graphMetrics.js';
 
@@ -109,6 +109,34 @@ describe('paint helpers', () => {
     assert.equal(labelMinScaleFor(10), 0.8);
     assert.equal(labelMinScaleFor(3000), 2.0);
     assert.equal(lerp(0, 10, 0.5), 5);
+  });
+
+  test('a resting link takes its colour from the theme link style', () => {
+    const base = { edge: '#000000', label: '#ffffff', links: { tag: '#00ff00' } };
+    const rest = (linkStyle) => linkColorsFor({ ...base, linkStyle }, 0.3).tag;
+    assert.equal(rest('neutral').normal, 'rgba(0,0,0,0.3)');
+    assert.equal(rest('ink').normal, 'rgba(255,255,255,0.165)');
+    assert.equal(rest('kind').normal, 'rgba(0,255,0,0.3)');
+    assert.equal(rest('blend').normal, 'rgba(0,255,0,0.3)');
+    assert.equal(rest('neutral').focused, 'rgba(0,255,0,0.75)', 'focus always shows the relation');
+  });
+
+  test('blended links batch into one stroke per step colour, however many links there are', () => {
+    const colors = { nodes: { Document: '#ff0000', Tag: '#0000ff' }, links: { tag: '#00ff00' }, edge: '#000', label: '#fff', linkStyle: 'blend' };
+    const linkColors = linkColorsFor(colors, 0.3);
+    const doc = { id: 1, type: 'Document', x: 0, y: 0 };
+    const tag = { id: 2, type: 'Tag', x: 8, y: 0 };
+    const links = Array.from({ length: 500 }, () => ({ source: doc, target: tag, relation: 'tag' }));
+    const styles = [];
+    let segments = 0;
+    const ctx = {
+      save() {}, restore() {}, setLineDash() {}, beginPath() {}, moveTo() { segments++; }, lineTo() {},
+      stroke() { styles.push(this.strokeStyle); },
+    };
+    paintBlendLinks(ctx, 1, { links, colors, linkColors, focusedIds: null, width: 1 });
+    assert.equal(styles.length, BLEND_STEPS);
+    assert.equal(segments, 500 * BLEND_STEPS);
+    assert.equal(styles[0], 'rgba(223,0,32,0.3)', 'the first step sits near the source colour');
   });
 });
 

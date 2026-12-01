@@ -124,8 +124,8 @@
    One job per colour token; the roles, the pairs check-contrast.js asserts and
    the graph-palette rules are documented beside each token below. */
 
-/* light-workbench: bg-base, bg-surface and accent-subtle are solved backwards
-   from the accent's 4.5:1 floor, not hand-picked. */
+/* light-workbench: the cream desk with the vivid inks of a card box. Text contrast
+   holds; accent colours (grades, highlights, graph) only warn in check-contrast. */
 :root,
 [data-theme="light-workbench"] {
   --color-bg-base: #fcf4e2;
@@ -139,8 +139,8 @@
   --color-fg-secondary: #6c6359;
   --color-fg-tertiary: #8c8377;
   --color-fg-icon: #8c8377;
-  /* at the sRGB gamut edge for its hue; 4.60:1 on bg-base, 4.53:1 on accent-subtle */
-  --color-accent: #b45309;
+  /* the vivid orange of the card-box palette; 4.73:1 on bg-base, 4.69:1 on accent-subtle */
+  --color-accent: #c2410c;
   --color-on-accent: #ffffff;
   --color-border: #dad1c1;
   --color-line: #e2d6bf;
@@ -150,27 +150,35 @@
   --color-accent-subtle: #fff4c7;
   --color-tree-indent: #d8d4cc;
   --color-sidebar-header: #e7dcc7;
-  /* highlight swatches — pale: document text sits on top */
-  --color-hl-1: #fee477;
-  --color-hl-2: #d2f58b;
-  --color-hl-3: #bbdaff;
-  --color-hl-4: #ffc6e8;
+  /* highlight swatches — the card-box colours, pale enough for document text on top */
+  --color-hl-1: #ffe14d;
+  --color-hl-2: #b5ec8c;
+  --color-hl-3: #a9d2ff;
+  --color-hl-4: #ffb3cf;
   /* review grade swatches — on-review is the panel colour */
   --color-on-review: #fffaea;
-  --color-review-again: #c33530;
-  --color-review-hard: #9e5a00;
-  --color-review-good: #107b39;
-  --color-review-easy: #116cbe;
-  /* graph palette — 65%→41% OKLab L, chroma rising as L falls; 19.8/11.1 deltaE vs floors 15/8 */
-  --color-graph-edge: #a49d95; /* resting links: structure, not identity */
-  --color-graph-document: #d76a3d;
-  --color-graph-folder: #2f75cf;
-  --color-graph-flashcard: #b3368e;
-  --color-graph-tag: #35600b;
-  --color-graph-deck: #58089b;
-  --color-graph-link: #d86a3d;
-  --color-graph-disconnect: #c72e28;
-  --color-graph-inherit: #5b863c;
+  --color-review-again: #d7261e;
+  --color-review-hard: #d97706;
+  --color-review-good: #2e9e4f;
+  --color-review-easy: #2b6cb3;
+  /* graph palette — Penguin covers on cream paper: fiction orange documents, biography blue
+     folders, travel cerise cards, crime green tags, essays purple decks */
+  --color-graph-edge: #b3a996; /* resting links: structure, not identity */
+  --color-graph-document: #f37021;
+  --color-graph-folder: #1d4e89;
+  --color-graph-flashcard: #d1175b;
+  --color-graph-tag: #00a650;
+  --color-graph-deck: #6c3b8f;
+  --color-graph-link: #f37021;
+  --color-graph-disconnect: #8f1d17;
+  --color-graph-inherit: #3f8f4a;
+  --color-graph-bg: #fcf4e2;
+  --color-graph-label: #2a231d;
+  --color-graph-outline: #fcf4e2; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #201a15; /* a printed edge, for themes that want one */
+  --color-graph-ring-on: off;
+  --color-graph-link-style: kind; /* neutral, ink, kind or blend: see LINK_STYLES in paint.js */
   /* card stock — paper on the desk */
   --color-card: #fffdf6;
   --color-card-edge: #ddd3bd;
@@ -188,19 +196,193 @@
   --color-kraft: #d6bf98;
   --color-kraft-edge: #b99c6f;
   --color-kraft-print: #3d2e18;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #8c9fb3;
-  --color-box-sage: #9daf8a;
-  --color-box-ochre: #cfa75a;
-  --color-box-brick: #bf8470;
-  --color-box-plum: #a78aa3;
-  --color-box-ink: #77716a;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
   --shadow-float:
     0 4px 16px -2px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.06);
-  --color-danger: #c72e28;
-  --color-danger-bg: rgba(185, 28, 28, 0.08);
+  --color-danger: #d7261e;
+  --color-danger-bg: rgba(215, 38, 30, 0.08);
+  --color-on-danger: #ffffff;
+  --color-scrim: rgba(0, 0, 0, 0.45);
+}
+
+/* bauhaus-on-plaster: the Bauhaus primaries and black print on a plaster off-white, with
+   grey board for the boxes. The accent is signal red deepened to its 4.5:1 text floor. */
+[data-theme="bauhaus-on-plaster"] {
+  --color-bg-base: #f4f1ea;
+  --color-bg-sidebar: #ebe7de;
+  --color-bg-surface: #faf8f3;
+  --color-bg-desk: #ece8df;
+  --color-bg-hover: #e2ddd2;
+  --color-bg-reader: #faf8f3;
+  --color-bg-editor: light;
+  --color-fg-primary: #141414;
+  --color-fg-secondary: #5c5852;
+  --color-fg-tertiary: #85807a;
+  --color-fg-icon: #85807a;
+  --color-accent: #c8291f;
+  --color-on-accent: #ffffff;
+  --color-border: #d9d4ca;
+  --color-line: #e3dfd6;
+  --color-border-strong: #87827a;
+  --color-title-bar: #e9e5dc;
+  /* extended */
+  --color-accent-subtle: #fbe6e1;
+  --color-tree-indent: #d6d2ca;
+  --color-sidebar-header: #e2ddd2;
+  /* highlight swatches — the primaries, pale enough for document text on top */
+  --color-hl-1: #ffe066;
+  --color-hl-2: #b9e7c9;
+  --color-hl-3: #b3c7ff;
+  --color-hl-4: #ffb8c9;
+  /* review grade swatches — on-review is the panel colour */
+  --color-on-review: #faf8f3;
+  --color-review-again: #d62f25;
+  --color-review-hard: #d9822b;
+  --color-review-good: #00a95c;
+  --color-review-easy: #1f3a93;
+  /* graph palette — signal red documents, workshop blue folders, primary yellow decks, with
+     riso fluorescent pink cards and riso green tags where Bauhaus has no colour */
+  --color-graph-edge: #b0aba3; /* resting links: structure, not identity */
+  --color-graph-document: #d62f25;
+  --color-graph-folder: #1f3a93;
+  --color-graph-flashcard: #ff48b0;
+  --color-graph-tag: #00a95c;
+  --color-graph-deck: #f2c230;
+  --color-graph-link: #d62f25;
+  --color-graph-disconnect: #8f1d17;
+  --color-graph-inherit: #3f8f4a;
+  --color-graph-bg: #f4f1ea;
+  --color-graph-label: #141414;
+  --color-graph-outline: #f4f1ea; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #141414;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: kind;
+  /* card stock — white index cards */
+  --color-card: #fdfcf9;
+  --color-card-edge: #d9d4ca;
+  --color-card-ink: #141414;
+  --color-card-ink-2: #5c5852;
+  --color-card-line: #e6e2da;
+  --color-card-field: #f8f6f1;
+  --color-card-pile: #f0ede6;
+  --color-card-pile-edge: #d9d4ca;
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 0 rgba(20, 20, 20, 0.05),
+    0 2px 4px rgba(20, 20, 20, 0.08), 0 14px 28px -10px rgba(20, 20, 20, 0.2);
+  --color-pop-halo: rgba(20, 20, 20, 0.12);
+  /* grey board — the box a card group sits in; print is the count on it */
+  --color-kraft: #b5b1ab;
+  --color-kraft-edge: #9c978f;
+  --color-kraft-print: #141414;
+  /* deck covers — each node colour dyed into the board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
+  /* semantic + elevation */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-float:
+    0 4px 16px -2px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.06);
+  --color-danger: #b3261e;
+  --color-danger-bg: rgba(179, 38, 30, 0.08);
+  --color-on-danger: #ffffff;
+  --color-scrim: rgba(0, 0, 0, 0.45);
+}
+
+/* herbarium: pressed-plant sheets — sage paper, forest-green ink, an emerald accent, botanical
+   inks on the graph and an olive pressing board for the boxes. */
+[data-theme="herbarium"] {
+  --color-bg-base: #edf1e3;
+  --color-bg-sidebar: #e3e9d6;
+  --color-bg-surface: #f6f8ef;
+  --color-bg-desk: #e5eadb;
+  --color-bg-hover: #d9e0cb;
+  --color-bg-reader: #f6f8ef;
+  --color-bg-editor: light;
+  --color-fg-primary: #17231a;
+  --color-fg-secondary: #4f5d50;
+  --color-fg-tertiary: #728072;
+  --color-fg-icon: #728072;
+  --color-accent: #1b6e43;
+  --color-on-accent: #ffffff;
+  --color-border: #cfd8c2;
+  --color-line: #dbe2cf;
+  --color-border-strong: #7f8b7c;
+  --color-title-bar: #e0e7d2;
+  /* extended */
+  --color-accent-subtle: #dcefdc;
+  --color-tree-indent: #cdd5c3;
+  --color-sidebar-header: #d9e0cb;
+  /* highlight swatches — pollen, leaf, sky and petal, pale enough for text on top */
+  --color-hl-1: #f6e27a;
+  --color-hl-2: #c6eb9a;
+  --color-hl-3: #b9dcf5;
+  --color-hl-4: #f6c1d6;
+  /* review grade swatches — on-review is the panel colour */
+  --color-on-review: #f6f8ef;
+  --color-review-again: #c0392b;
+  --color-review-hard: #c77d0e;
+  --color-review-good: #2e8b57;
+  --color-review-easy: #2b6cb3;
+  /* graph palette — specimen inks: marigold documents, delphinium folders, fuchsia cards,
+     fern tags, violet decks, on the sage sheet */
+  --color-graph-edge: #a8b3a0; /* resting links: structure, not identity */
+  --color-graph-document: #e8862a;
+  --color-graph-folder: #2f5fa8;
+  --color-graph-flashcard: #c2307a;
+  --color-graph-tag: #3d8b3d;
+  --color-graph-deck: #6b4c9a;
+  --color-graph-link: #e8862a;
+  --color-graph-disconnect: #9b2c22;
+  --color-graph-inherit: #4f7f3a;
+  --color-graph-bg: #edf1e3;
+  --color-graph-label: #17231a;
+  --color-graph-outline: #edf1e3; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #17231a;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: kind;
+  /* card stock — specimen labels */
+  --color-card: #fbfcf7;
+  --color-card-edge: #d3dbc7;
+  --color-card-ink: #17231a;
+  --color-card-ink-2: #4f5d50;
+  --color-card-line: #e3e9d8;
+  --color-card-field: #f4f7ec;
+  --color-card-pile: #eef2e5;
+  --color-card-pile-edge: #d3dbc7;
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 0 rgba(20, 40, 20, 0.05),
+    0 2px 4px rgba(20, 40, 20, 0.08), 0 14px 28px -10px rgba(20, 40, 20, 0.2);
+  --color-pop-halo: rgba(23, 35, 26, 0.12);
+  /* pressing board — the box a card group sits in; print is the count on it */
+  --color-kraft: #c9cfae;
+  --color-kraft-edge: #aab18c;
+  --color-kraft-print: #263016;
+  /* deck covers — each node colour dyed into the board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
+  /* semantic + elevation */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-float:
+    0 4px 16px -2px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.06);
+  --color-danger: #b3261e;
+  --color-danger-bg: rgba(179, 38, 30, 0.08);
   --color-on-danger: #ffffff;
   --color-scrim: rgba(0, 0, 0, 0.45);
 }
@@ -248,6 +430,13 @@
   --color-graph-link: #c87f00;
   --color-graph-disconnect: #f87171;
   --color-graph-inherit: #7ba688;
+  --color-graph-bg: #1c1917;
+  --color-graph-label: #a8a29e;
+  --color-graph-outline: #1c1917; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #1c1917;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
   /* card stock — a step darker than the desk (Focus) */
   --color-card: #141210;
   --color-card-edge: #0a0908;
@@ -265,13 +454,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
   --shadow-float:
@@ -324,6 +513,13 @@
   --color-graph-link: #c87f00;
   --color-graph-disconnect: #f87171;
   --color-graph-inherit: #7ba688;
+  --color-graph-bg: #1c1917;
+  --color-graph-label: #a8a29e;
+  --color-graph-outline: #1c1917; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #1c1917;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
   /* card stock — a step lighter than the desk (Lamp) */
   --color-card: #2e2824;
   --color-card-edge: #15120f;
@@ -341,13 +537,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
   --shadow-float:
@@ -410,6 +606,13 @@
   --color-graph-link: #f99bbf;
   --color-graph-disconnect: #ff5252;
   --color-graph-inherit: #a595bb;
+  --color-graph-bg: #0f0f10;
+  --color-graph-label: #a8a8ad;
+  --color-graph-outline: #0f0f10; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #0f0f10;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
 
   /* card stock — a step darker than the desk (Focus) */
   --color-card: #080809;
@@ -428,13 +631,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
   --shadow-float:
@@ -496,6 +699,13 @@
   --color-graph-link: #f99bbf;
   --color-graph-disconnect: #ff5252;
   --color-graph-inherit: #a595bb;
+  --color-graph-bg: #0f0f10;
+  --color-graph-label: #a8a8ad;
+  --color-graph-outline: #0f0f10; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #0f0f10;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
 
   /* card stock — a step lighter than the desk (Lamp) */
   --color-card: #242427;
@@ -514,13 +724,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
   --shadow-float:
@@ -584,6 +794,13 @@
   --color-graph-link: #965cb5;
   --color-graph-disconnect: #fb7185;
   --color-graph-inherit: #8da378;
+  --color-graph-bg: #17151f;
+  --color-graph-label: #c3b8e6;
+  --color-graph-outline: #17151f; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #17151f;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
 
   /* card stock — a step darker than the desk (Focus) */
   --color-card: #100e17;
@@ -602,13 +819,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-float:
@@ -670,6 +887,13 @@
   --color-graph-link: #965cb5;
   --color-graph-disconnect: #fb7185;
   --color-graph-inherit: #8da378;
+  --color-graph-bg: #17151f;
+  --color-graph-label: #c3b8e6;
+  --color-graph-outline: #17151f; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #17151f;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
 
   /* card stock — a step lighter than the desk (Lamp) */
   --color-card: #2f2a58;
@@ -688,13 +912,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-float:
@@ -750,6 +974,13 @@
   --color-graph-link: #5c64c2;
   --color-graph-disconnect: #fb7185;
   --color-graph-inherit: #90a175;
+  --color-graph-bg: #18181b;
+  --color-graph-label: #a1a1aa;
+  --color-graph-outline: #18181b; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #18181b;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
   /* card stock — a step darker than the desk (Focus) */
   --color-card: #111113;
   --color-card-edge: #050507;
@@ -767,13 +998,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-float:
@@ -826,6 +1057,13 @@
   --color-graph-link: #5c64c2;
   --color-graph-disconnect: #fb7185;
   --color-graph-inherit: #90a175;
+  --color-graph-bg: #18181b;
+  --color-graph-label: #a1a1aa;
+  --color-graph-outline: #18181b; /* behind label text, so labels read over links */
+  --color-graph-outline-on: on;
+  --color-graph-ring: #18181b;
+  --color-graph-ring-on: off;
+  --color-graph-link-style: neutral;
   /* card stock — a step lighter than the desk (Lamp) */
   --color-card: #2e2e33;
   --color-card-edge: #09090b;
@@ -843,13 +1081,13 @@
   --color-kraft: #5f4f38;
   --color-kraft-edge: #46392a;
   --color-kraft-print: #f3e6cc;
-  /* box palette — bookcloth tones for decks; kraft is the default deck's */
-  --color-box-slate: #43536a;
-  --color-box-sage: #4c5b40;
-  --color-box-ochre: #6d5526;
-  --color-box-brick: #6a3e30;
-  --color-box-plum: #5a4358;
-  --color-box-ink: #45413c;
+  /* deck covers — each node colour dyed into the kraft board; the theme editor can override them */
+  --color-box-slate: color-mix(in oklab, var(--color-graph-folder) 45%, var(--color-kraft));
+  --color-box-sage: color-mix(in oklab, var(--color-graph-tag) 45%, var(--color-kraft));
+  --color-box-ochre: color-mix(in oklab, var(--color-graph-document) 45%, var(--color-kraft));
+  --color-box-brick: color-mix(in oklab, var(--color-graph-flashcard) 45%, var(--color-kraft));
+  --color-box-plum: color-mix(in oklab, var(--color-graph-deck) 45%, var(--color-kraft));
+  --color-box-ink: color-mix(in oklab, var(--color-graph-edge) 45%, var(--color-kraft));
   /* semantic + elevation */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-float:

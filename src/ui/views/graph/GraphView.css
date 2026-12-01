@@ -58,8 +58,11 @@
   min-height: 0;
   position: relative;
   overflow: hidden;
-  background: var(--color-bg-base);
+  background: var(--color-graph-bg);
   zoom: calc(1 / var(--ui-zoom, 1));
+  /* resolved here, not on the panels: there, reading --color-fg-* while setting it is a cycle */
+  --graph-fg-1: color-mix(in oklab, var(--color-graph-label) 50%, var(--color-fg-primary));
+  --graph-fg-2: color-mix(in oklab, var(--color-graph-label) 50%, var(--color-fg-secondary));
 }
 
 .graph-status {
@@ -67,7 +70,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-fg-secondary);
+  color: var(--color-graph-label);
   font-size: var(--text-base);
 }
 
@@ -79,11 +82,23 @@
    Objects on the desk, like the app's popovers: a solid surface, a real edge and
    the float shadow. No frosted glass. `.graph-root` undoes the app zoom for the
    canvas's sake; the panels take it back, so at any Ctrl+/− level their corners,
-   text and spacing are the size every other panel in the app is. */
+   text and spacing are the size every other panel in the app is. They sit on
+   the graph's canvas, so the app tokens are redefined from the graph tokens and
+   the base components inside follow. */
 
 .graph-kofi,
 .graph-controls,
 .graph-info {
+  --color-bg-base: var(--color-graph-bg);
+  --color-bg-surface: color-mix(in srgb, var(--color-graph-label) 8%, var(--color-graph-bg));
+  --color-bg-hover: color-mix(in srgb, var(--color-graph-label) 16%, var(--color-graph-bg));
+  --color-fg-primary: var(--graph-fg-1);
+  --color-fg-secondary: var(--graph-fg-2);
+  --color-fg-tertiary: color-mix(in srgb, var(--graph-fg-2) 85%, var(--color-graph-bg));
+  --color-border: color-mix(in srgb, var(--color-graph-label) 20%, var(--color-graph-bg));
+  --color-line: color-mix(in srgb, var(--color-graph-label) 14%, var(--color-graph-bg));
+  --color-border-strong: color-mix(in srgb, var(--color-graph-label) 45%, var(--color-graph-bg));
+  --color-accent-subtle: color-mix(in srgb, var(--color-accent) 15%, var(--color-graph-bg));
   zoom: var(--ui-zoom, 1);
   border: 1px solid var(--color-border);
   background: var(--color-bg-surface);
