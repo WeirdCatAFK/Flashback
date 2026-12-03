@@ -1,4 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { getPref, setPref } from '../../utils/prefs.js';
+import { NORMAL_CONTROLS } from '../../utils/themePresets.js';
 import { THEME_VARS, loadCustomThemes } from '../../utils/customThemes';
 import { useT } from '../../translations/index';
 import useThemeEditor from '../../utils/useThemeEditor';
@@ -6,8 +8,34 @@ import useThemeVarLabels from '../../utils/useThemeVarLabels';
 
 const MODE_KEY = '--color-bg-editor';
 
-function VarInputs({ varKey, type, options, label, value, onChange }) {
+const EDITOR_MODE_PREF = 'fb-theme-editor-mode';
+
+function ScaleInput({ label, value, onChange }) {
+  const n = Number.isFinite(parseFloat(value)) ? parseFloat(value) : 1;
+  return (
+    <>
+      <input type="range" min={0} max={3} step={0.1} aria-label={label} value={n} onChange={(e) => onChange(e.target.value)} />
+      <span className="cf-var__scale">×{n.toFixed(1)}</span>
+    </>
+  );
+}
+
+function ChoiceInput({ label, choices, value, onChange }) {
   const { t } = useT();
+  const known = choices.some((c) => c.value === value);
+  return (
+    <select className="field field--sm cf-select" aria-label={label} value={known ? value : ''} onChange={(e) => onChange(e.target.value)}>
+      {!known && <option value="" disabled>{t('Custom (set in Advanced)')}</option>}
+      {choices.map((c) => <option key={c.label} value={c.value}>{c.label}</option>)}
+    </select>
+  );
+}
+
+function VarInputs({ varKey, type, options, label, value, onChange, advanced }) {
+  const { t } = useT();
+  const control = !advanced && NORMAL_CONTROLS[varKey];
+  if (control === 'scale') return <ScaleInput label={label} value={value} onChange={onChange} />;
+  if (control) return <ChoiceInput label={label} choices={control(t)} value={value} onChange={onChange} />;
   const optionLabels = { on: t('On'), off: t('Off'), neutral: t('Neutral'), ink: t('Ink'), kind: t('By kind'), blend: t('Blended') };
   if (varKey === MODE_KEY) {
     return (
@@ -28,7 +56,7 @@ function VarInputs({ varKey, type, options, label, value, onChange }) {
     );
   }
   if (type === 'text') {
-    return <input type="text" className="field field--sm cf-var__text is-wide" aria-label={label} value={value || ''} onChange={(e) => onChange(e.target.value)} spellCheck={false} maxLength={180} />;
+    return <input type="text" className="field field--sm cf-var__text is-wide" aria-label={label} value={value || ''} onChange={(e) => onChange(e.target.value)} spellCheck={false} maxLength={2000} />;
   }
   return (
     <>
@@ -49,14 +77,16 @@ const groupTitles = (t) => ({
   '--color-card': t('Flashcards'),
   '--color-kraft': t('Boxes and deck covers'),
   '--color-danger': t('Danger and shadows'),
+  '--font-sans': t('Type, shape and texture'),
 });
 
-function fieldGroups(t) {
+function fieldGroups(t, advanced) {
   const titles = groupTitles(t);
   const groups = [];
   for (const field of THEME_VARS) {
     if (field.key === MODE_KEY) continue;
     if (titles[field.key]) groups.push({ title: titles[field.key], fields: [] });
+    if (!advanced && field.type === 'text' && !NORMAL_CONTROLS[field.key]) continue;
     groups.at(-1).fields.push(field);
   }
   return groups;
@@ -68,6 +98,8 @@ export default function ThemeEditor({ onSaved, onThemeChange, currentTheme, onCl
   const ed = useThemeEditor({ onSaved, onThemeChange, currentTheme });
   const saved = loadCustomThemes();
   const fileRef = useRef(null);
+  const [advanced, setAdvancedState] = useState(() => getPref(EDITOR_MODE_PREF) === 'advanced');
+  const setAdvanced = (on) => { setPref(EDITOR_MODE_PREF, on ? 'advanced' : 'normal'); setAdvancedState(on); };
   const back = () => { ed.leave(); onClose(); };
 
   return (
@@ -76,6 +108,13 @@ export default function ThemeEditor({ onSaved, onThemeChange, currentTheme, onCl
         <button type="button" className="link-action" onClick={back}>{t('Appearance')}</button>
         <span aria-hidden="true">›</span>
         <span>{t('Theme editor')}</span>
+        <span className="cf-editor__spacer" />
+        <span className="segmented" role="group" aria-label={t('Editor mode')}>
+          <button type="button" className="segmented__option" aria-pressed={!advanced} onClick={() => setAdvanced(false)}
+            title={t('Colors, fonts and textures from lists. No code needed.')}>{t('Normal')}</button>
+          <button type="button" className="segmented__option" aria-pressed={advanced} onClick={() => setAdvanced(true)}
+            title={t('Every field as raw CSS, and the theme as JSON')}>{t('Advanced')}</button>
+        </span>
       </nav>
 
       <p className="cf-saved">
@@ -103,7 +142,7 @@ export default function ThemeEditor({ onSaved, onThemeChange, currentTheme, onCl
       </div>
       {ed.isNameTaken && <p className="cf-error">{t('“{name}” is a built-in theme name and cannot be overwritten.', { name: ed.name })}</p>}
 
-      {fieldGroups(t).map((group, i) => (
+      {fieldGroups(t, advanced).map((group, i) => (
         <details key={group.title} className="cf-fields" open={i === 0}>
           <summary>{group.title} <span className="cf-fields__count">{group.fields.length}</span></summary>
           <div className="cf-vars">
@@ -113,7 +152,7 @@ export default function ThemeEditor({ onSaved, onThemeChange, currentTheme, onCl
                 <div key={key} className={`cf-var${type === 'text' ? ' is-text' : ''}`}>
                   <span className="cf-var__label" title={key}>{label}</span>
                   <span className="cf-var__inputs">
-                    <VarInputs varKey={key} type={type} options={options} label={label} value={ed.colors[key]} onChange={(v) => ed.setColor(key, v)} />
+                    <VarInputs varKey={key} type={type} options={options} label={label} value={ed.colors[key]} onChange={(v) => ed.setColor(key, v)} advanced={advanced} />
                   </span>
                 </div>
               );
@@ -127,10 +166,10 @@ export default function ThemeEditor({ onSaved, onThemeChange, currentTheme, onCl
         <button type="button" className="btn btn--quiet btn--sm" onClick={ed.copyExport}>{ed.copied ? t('Copied') : t('Copy as JSON')}</button>
         <button type="button" className="btn btn--quiet btn--sm" onClick={ed.downloadExport}>{t('Save as a file')}</button>
         <button type="button" className="btn btn--quiet btn--sm" onClick={() => fileRef.current?.click()}>{t('Open a file')}</button>
-        <button type="button" className="btn btn--quiet btn--sm" aria-pressed={ed.jsonOpen} onClick={ed.toggleJson}>{t('Edit as JSON')}</button>
+        {advanced && <button type="button" className="btn btn--quiet btn--sm" aria-pressed={ed.jsonOpen} onClick={ed.toggleJson}>{t('Edit as JSON')}</button>}
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { ed.importFile(e.target.files[0]); e.target.value = ''; }} />
       </div>
-      {ed.jsonOpen && (
+      {advanced && ed.jsonOpen && (
         <div className="cf-code">
           <textarea className="cf-json__text" aria-label={t('Theme JSON')} value={ed.jsonText}
             placeholder={'{ "name": "…", "colors": { … } }'} onChange={(e) => ed.editJson(e.target.value)} onBlur={ed.tidyJson} spellCheck={false} rows={16} />

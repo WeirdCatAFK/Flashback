@@ -71,6 +71,13 @@ export const THEME_VARS = [
   { key: "--color-on-danger", label: "Text on danger" },
   { key: "--shadow-sm", label: "Resting shadow", type: "text" },
   { key: "--shadow-float", label: "Float shadow", type: "text" },
+  { key: "--font-sans", label: "Interface font", type: "text" },
+  { key: "--font-mono", label: "Mono font", type: "text" },
+  { key: "--font-card", label: "Card font", type: "text" },
+  { key: "--roundness", label: "Roundness (× corners)", type: "text" },
+  { key: "--motion", label: "Animation length (×)", type: "text" },
+  { key: "--texture-screen", label: "Screen texture", type: "text" },
+  { key: "--texture-card", label: "Card texture", type: "text" },
 ];
 
 export function loadCustomThemes() {
@@ -103,9 +110,23 @@ const withDerived = (colors) => ({
   ...colors,
 });
 
+const INLINE_IMAGE = /url\(\s*(?:"data:image\/[^"\n\r\f]*"|'data:image\/[^'\n\r\f]*'|data:image\/[^)\s"']*)\s*\)/gi;
+
+/**
+ * A theme value must stay one CSS value that loads nothing from outside the app.
+ * Braces, semicolons, angle brackets, comments and escapes could break out of the rule.
+ * Anything that names a resource could reach the network. Inline `data:image/` URLs stay allowed.
+ */
+export function isSafeThemeValue(value) {
+  const rest = String(value).replace(INLINE_IMAGE, "");
+  return !/[{};<>\\]|\/\*|url\(|image-set|src\(|@import|\/\//i.test(rest);
+}
+
 export function themeRule(name, colors) {
   return `[data-theme="${CSS.escape(name)}"] {\n` +
-    Object.entries(withDerived(colors)).map(([k, v]) => `  ${k}: ${v};`).join("\n") +
+    Object.entries(withDerived(colors))
+      .filter(([k, v]) => /^--[\w-]+$/.test(k) && isSafeThemeValue(v))
+      .map(([k, v]) => `  ${k}: ${v};`).join("\n") +
     "\n}";
 }
 

@@ -3,7 +3,7 @@ import Stepper from '../../components/base/Stepper';
 import Toggle from '../../components/base/Toggle';
 import { treeIconsOn, setTreeIcons } from '../../utils/treeIcons.js';
 import { coverMotionOn, setCoverMotion } from '../../utils/coverMotion.js';
-import { themeLabel, LIGHT_THEMES, isLightCustom } from '../../utils/themes';
+import { themeLabel, themeGroup } from '../../utils/themes';
 import { loadCustomThemes } from '../../utils/customThemes';
 import { useT } from '../../translations/index';
 import { LanguagePicker } from '../../translations/components.jsx';
@@ -18,13 +18,17 @@ export default function AppearanceSection({ theme, onThemeChange, allThemes, zoo
   const [treeIcons, setTreeIconsState] = useState(treeIconsOn);
   const [coverMotion, setCoverMotionState] = useState(coverMotionOn);
   const current = theme ?? 'light-workbench';
-  const lightCustom = new Set(loadCustomThemes().filter(isLightCustom).map((c) => c.name));
-  const isLight = (id) => LIGHT_THEMES.includes(id) || lightCustom.has(id);
+  const customs = loadCustomThemes();
+  const inGroup = (group) => allThemes.filter((id) => themeGroup(id, customs) === group);
 
   return (
     <>
       <ConfigRow id="theme" stack>
-        {[[t('Light'), allThemes.filter(isLight)], [t('Dark'), allThemes.filter((id) => !isLight(id))]].map(([label, ids]) => (
+        {[
+          [t('Light'), inGroup('light')],
+          [t('Dark'), inGroup('dark')],
+          [t('Advanced'), inGroup('advanced')],
+        ].map(([label, ids]) => (
           <div key={label} role="radiogroup" aria-label={label}>
             <div className="cf-group__label">{label}</div>
             <div className="cf-themes">

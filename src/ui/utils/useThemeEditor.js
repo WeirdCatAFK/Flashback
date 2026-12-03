@@ -31,7 +31,6 @@ export default function useThemeEditor({ onSaved, onThemeChange, currentTheme })
   const [importError, setImportError] = useState(null);
   const [previewing, setPreviewing] = useState(() => !!document.getElementById(PREVIEW_STYLE_ID));
 
-  // Any change from the form drops the JSON draft, so the JSON box shows the new state.
   const persistName = (v) => { localStorage.setItem(KEYS.name, v); setName(v); setDraft(null); setImportError(null); };
   const persistColors = (v) => { localStorage.setItem(KEYS.colors, JSON.stringify(v)); setColors(v); setDraft(null); setImportError(null); };
   const persistEditing = (v) => {
@@ -113,7 +112,7 @@ export default function useThemeEditor({ onSaved, onThemeChange, currentTheme })
     }
   };
 
-  /** Typing in the JSON box: valid JSON updates the form at once; invalid JSON waits, with its error. */
+  /** Typing in the JSON box: valid JSON updates the form at once. Invalid JSON waits and shows its error. */
   const editJson = (text) => {
     try {
       const theme = applyJson(text);

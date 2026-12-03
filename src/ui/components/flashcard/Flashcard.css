@@ -54,8 +54,9 @@
   padding: var(--space-6);
   overflow: hidden;
   border-radius: var(--fc-radius);
-  background: var(--color-card);
+  background: var(--texture-card), var(--color-card);
   color: var(--color-card-ink);
+  font-family: var(--font-card);
   border: 1px solid var(--color-card-edge);
   box-shadow: var(--shadow-card);
   -webkit-backface-visibility: hidden;

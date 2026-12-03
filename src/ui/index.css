@@ -24,12 +24,19 @@
 
   /* Radius — 8px is the ceiling: the card's radius, and the roundest any panel,
      popover or dialog gets, so nothing reads softer than the card itself */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: calc(4px * var(--roundness));
+  --radius-md: calc(6px * var(--roundness));
+  --radius-lg: calc(8px * var(--roundness));
   --radius-pill: 999px;
   /* The card: 3px read as print, 12px as an app panel */
-  --radius-card: 8px;
+  --radius-card: calc(8px * var(--roundness));
+  /* Theme knobs: one number scales every radius, and one every duration. At 0, corners are square and motion is instant. */
+  --roundness: 1;
+  --motion: 1;
+  /* Theme layers: a texture over the whole window and one on the card face, as CSS backgrounds */
+  --texture-screen: none;
+  --texture-card: none;
+  --font-card: var(--font-sans);
 
   /* Control heights — buttons, inputs, rows, icon buttons */
   --control-xs: 20px;
@@ -104,11 +111,11 @@
   --ease-spring: cubic-bezier(0.3, 1.8, 0.5, 1);
   /* Back and forth, as a pendulum or a turning globe moves: the shape of a sine */
   --ease-sine: cubic-bezier(0.37, 0, 0.63, 1);
-  --dur-fast: 120ms;
-  --dur-base: 200ms;
-  --dur-slow: 300ms;
+  --dur-fast: calc(120ms * var(--motion));
+  --dur-base: calc(200ms * var(--motion));
+  --dur-slow: calc(300ms * var(--motion));
   /* A card turning over: slow enough to read as an object with weight */
-  --dur-flip: 560ms;
+  --dur-flip: calc(560ms * var(--motion));
 
   /* Focus ring — the one ring every focusable control shares */
   --shadow-focus: 0 0 0 2px
@@ -1126,6 +1133,15 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  pointer-events: none;
+  background: var(--texture-screen);
 }
 
 /* ── Base elements ───────────────────────────────────────────────────────── */

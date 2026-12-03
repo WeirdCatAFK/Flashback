@@ -22,6 +22,7 @@ import IconDiary from "./components/icons/IconDiary";
 import IconServer from "./components/icons/IconServer";
 import { THEMES } from "./utils/themes";
 import { loadCustomThemes, injectCustomThemeCSS } from "./utils/customThemes";
+import { ADVANCED_THEME_RULES } from "./utils/advancedThemes";
 import AppGate from "./components/shell/AppGate";
 import SearchModal from "./components/shell/SearchModal";
 import ShortcutsOverlay from "./components/shell/ShortcutsOverlay";
@@ -143,7 +144,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    injectCustomThemeCSS(customThemes);
+    injectCustomThemeCSS([...ADVANCED_THEME_RULES, ...customThemes]);
   }, [customThemes]);
 
   useEffect(() => {

@@ -1,0 +1,173 @@
+/* The Advanced themes: built-in themes that also set fonts, roundness, animation length and
+   textures. App injects them as rules like custom themes, and `name` is the theme id. */
+
+import { MONO, GRAIN } from './themePresets.js';
+
+const grid = (rgba, px) =>
+  `linear-gradient(${rgba} 1px, transparent 1px) 0 0 / ${px}px ${px}px, ` +
+  `linear-gradient(90deg, ${rgba} 1px, transparent 1px) 0 0 / ${px}px ${px}px`;
+
+export const ADVANCED_THEME_RULES = [
+  {
+    name: "blueprint",
+    colors: {
+      "--color-bg-base": "#0d3a6b", "--color-bg-sidebar": "#0a2f57", "--color-bg-surface": "#114680",
+      "--color-bg-hover": "#1a5596", "--color-title-bar": "#082848", "--color-sidebar-header": "#0a2f57",
+      "--color-bg-reader": "#0f4075", "--color-bg-desk": "#0b345f", "--color-bg-editor": "dark",
+      "--color-fg-primary": "#eaf3ff", "--color-fg-secondary": "#a9c6ea", "--color-fg-tertiary": "#7fa3cf",
+      "--color-fg-icon": "#7fa3cf", "--color-accent": "#ffd23f", "--color-accent-subtle": "#1f4d6e",
+      "--color-on-accent": "#0d2440", "--color-border": "#3a6aa3", "--color-line": "#255488",
+      "--color-border-strong": "#8fb4e0", "--color-tree-indent": "#2a5c93",
+      "--color-hl-1": "#7a6a1f", "--color-hl-2": "#2f6b4f", "--color-hl-3": "#2f5f9f", "--color-hl-4": "#7a3f6a",
+      "--color-on-review": "#0d2440", "--color-review-again": "#ff8a7a", "--color-review-hard": "#ffd23f",
+      "--color-review-good": "#7ee0a0", "--color-review-easy": "#9fd0ff",
+      "--color-graph-bg": "#0d3a6b", "--color-graph-label": "#eaf3ff", "--color-graph-outline": "#0d3a6b",
+      "--color-graph-outline-on": "on", "--color-graph-ring": "#eaf3ff", "--color-graph-ring-on": "on",
+      "--color-graph-link-style": "ink", "--color-graph-edge": "#5d88bd", "--color-graph-document": "#ffd23f",
+      "--color-graph-folder": "#ffffff", "--color-graph-flashcard": "#ff8fb0", "--color-graph-tag": "#7ee0a0",
+      "--color-graph-deck": "#9fd0ff", "--color-graph-link": "#ffd23f", "--color-graph-disconnect": "#ff8a7a",
+      "--color-graph-inherit": "#7ee0a0",
+      "--color-card": "#f2f7ff", "--color-card-edge": "#b8cbe3", "--color-card-ink": "#0d2440",
+      "--color-card-ink-2": "#3d5a80", "--color-card-line": "#c9daf0", "--color-card-field": "#e6effb",
+      "--color-card-pile": "#dfe9f6", "--color-card-pile-edge": "#b8cbe3",
+      "--shadow-card": "0 0 0 1px rgba(255,255,255,.3), 6px 6px 0 rgba(4,20,40,.45)",
+      "--color-pop-halo": "rgba(255, 210, 63, 0.25)",
+      "--color-kraft": "#164a82", "--color-kraft-edge": "#0a2f57", "--color-kraft-print": "#eaf3ff",
+      "--color-box-slate": "#2d5f99", "--color-box-sage": "#2f6b5a", "--color-box-ochre": "#8a7420",
+      "--color-box-brick": "#8a3f55", "--color-box-plum": "#4f4f99", "--color-box-ink": "#3a5a80",
+      "--color-danger": "#ff8a7a", "--color-danger-bg": "rgba(255, 138, 122, 0.14)", "--color-on-danger": "#0d2440",
+      "--shadow-sm": "0 0 0 1px rgba(255,255,255,.12)",
+      "--shadow-float": "0 0 0 1px rgba(255,255,255,.25), 8px 8px 0 rgba(4,20,40,.4)",
+      "--font-sans": MONO, "--font-mono": MONO, "--font-card": MONO,
+      "--roundness": "0", "--motion": "0.6",
+      "--texture-screen": grid("rgba(255,255,255,.045)", 24),
+      "--texture-card": grid("rgba(13,58,107,.09)", 12),
+    },
+  },
+  {
+    name: "field-notebook",
+    colors: {
+      "--color-bg-base": "#efe6d2", "--color-bg-sidebar": "#e6dbc3", "--color-bg-surface": "#f7f0df",
+      "--color-bg-hover": "#e0d3b6", "--color-title-bar": "#e3d7bd", "--color-sidebar-header": "#e0d3b6",
+      "--color-bg-reader": "#f8f2e3", "--color-bg-desk": "#e9dfc8", "--color-bg-editor": "light",
+      "--color-fg-primary": "#2b2118", "--color-fg-secondary": "#5e4f3e", "--color-fg-tertiary": "#85745f",
+      "--color-fg-icon": "#85745f", "--color-accent": "#8a3b12", "--color-accent-subtle": "#f1d9c6",
+      "--color-on-accent": "#ffffff", "--color-border": "#d4c5a5", "--color-line": "#e0d4b9",
+      "--color-border-strong": "#8f7f63", "--color-tree-indent": "#d6c8a9",
+      "--color-hl-1": "#f2dc7a", "--color-hl-2": "#cfe3a4", "--color-hl-3": "#bdd6ea", "--color-hl-4": "#f0c2b5",
+      "--color-on-review": "#f7f0df", "--color-review-again": "#b03a2e", "--color-review-hard": "#a8670c",
+      "--color-review-good": "#3f7a3a", "--color-review-easy": "#2f5f94",
+      "--color-graph-bg": "#efe6d2", "--color-graph-label": "#2b2118", "--color-graph-outline": "#efe6d2",
+      "--color-graph-outline-on": "on", "--color-graph-ring": "#2b2118", "--color-graph-ring-on": "off",
+      "--color-graph-link-style": "ink", "--color-graph-edge": "#b5a684", "--color-graph-document": "#a8670c",
+      "--color-graph-folder": "#2f5f94", "--color-graph-flashcard": "#a0336b", "--color-graph-tag": "#3f7a3a",
+      "--color-graph-deck": "#6a4a8a", "--color-graph-link": "#a8670c", "--color-graph-disconnect": "#b03a2e",
+      "--color-graph-inherit": "#5f7a3a",
+      "--color-card": "#fbf7ec", "--color-card-edge": "#d8cbb0", "--color-card-ink": "#2b2118",
+      "--color-card-ink-2": "#5e4f3e", "--color-card-line": "#e7dcc6", "--color-card-field": "#f5eedd",
+      "--color-card-pile": "#f1e9d8", "--color-card-pile-edge": "#d8cbb0",
+      "--shadow-card": "0 1px 0 rgba(60,40,20,.08), 3px 4px 0 rgba(60,40,20,.12)",
+      "--color-pop-halo": "rgba(43, 33, 24, 0.12)",
+      "--color-kraft": "#b89a6a", "--color-kraft-edge": "#96784a", "--color-kraft-print": "#2b2118",
+      "--color-box-slate": "#7a8aa0", "--color-box-sage": "#8a9a6a", "--color-box-ochre": "#c09a4a",
+      "--color-box-brick": "#b07060", "--color-box-plum": "#8a7090", "--color-box-ink": "#8a7a6a",
+      "--color-danger": "#a1261b", "--color-danger-bg": "rgba(161, 38, 27, 0.08)", "--color-on-danger": "#ffffff",
+      "--shadow-sm": "0 1px 0 rgba(60,40,20,.12)",
+      "--shadow-float": "3px 4px 0 rgba(60,40,20,.15)",
+      "--font-sans": 'Georgia, "Palatino Linotype", "Book Antiqua", serif',
+      "--font-mono": '"Courier New", Courier, monospace',
+      "--font-card": '"Segoe Print", "Bradley Hand", "Comic Neue", cursive',
+      "--roundness": "0.4", "--motion": "1",
+      "--texture-screen": GRAIN,
+      "--texture-card":
+        "linear-gradient(transparent 0 30px, rgba(190,60,60,.4) 30px 31px, transparent 31px) no-repeat, " +
+        "repeating-linear-gradient(transparent 0 23px, rgba(70,110,170,.22) 23px 24px)",
+    },
+  },
+  {
+    name: "matrix",
+    colors: {
+      "--color-bg-base": "#020a04", "--color-bg-sidebar": "#031006", "--color-bg-surface": "#06160a",
+      "--color-bg-hover": "#0b2611", "--color-title-bar": "#010502", "--color-sidebar-header": "#031006",
+      "--color-bg-reader": "#041208", "--color-bg-desk": "#030e05", "--color-bg-editor": "dark",
+      "--color-fg-primary": "#7dff9b", "--color-fg-secondary": "#46c066", "--color-fg-tertiary": "#2f8a47",
+      "--color-fg-icon": "#2f8a47", "--color-accent": "#39ff6a", "--color-accent-subtle": "#0b3315",
+      "--color-on-accent": "#020a04", "--color-border": "#12401d", "--color-line": "#0b2a13",
+      "--color-border-strong": "#2f8a47", "--color-tree-indent": "#0b2a13",
+      "--color-hl-1": "#3d4a00", "--color-hl-2": "#0f4a1c", "--color-hl-3": "#0a3a3a", "--color-hl-4": "#4a1a2a",
+      "--color-on-review": "#020a04", "--color-review-again": "#ff5f56", "--color-review-hard": "#ffb000",
+      "--color-review-good": "#39ff6a", "--color-review-easy": "#3bd6ff",
+      "--color-graph-bg": "#020a04", "--color-graph-label": "#7dff9b", "--color-graph-outline": "#020a04",
+      "--color-graph-outline-on": "on", "--color-graph-ring": "#39ff6a", "--color-graph-ring-on": "on",
+      "--color-graph-link-style": "neutral", "--color-graph-edge": "#1f6a33", "--color-graph-document": "#39ff6a",
+      "--color-graph-folder": "#3bd6ff", "--color-graph-flashcard": "#ffb000", "--color-graph-tag": "#b6ff3b",
+      "--color-graph-deck": "#ff5fd2", "--color-graph-link": "#39ff6a", "--color-graph-disconnect": "#ff5f56",
+      "--color-graph-inherit": "#46c066",
+      "--color-card": "#031207", "--color-card-edge": "#39ff6a", "--color-card-ink": "#7dff9b",
+      "--color-card-ink-2": "#46c066", "--color-card-line": "#0f3a19", "--color-card-field": "#020a04",
+      "--color-card-pile": "#04140a", "--color-card-pile-edge": "#1f6a33",
+      "--shadow-card": "0 0 0 1px rgba(57,255,106,.4), 0 0 18px rgba(57,255,106,.25)",
+      "--color-pop-halo": "rgba(57, 255, 106, 0.25)",
+      "--color-kraft": "#06160a", "--color-kraft-edge": "#1f6a33", "--color-kraft-print": "#7dff9b",
+      "--color-box-slate": "#0b3a40", "--color-box-sage": "#1a4a10", "--color-box-ochre": "#4a3a00",
+      "--color-box-brick": "#4a2a00", "--color-box-plum": "#4a1a40", "--color-box-ink": "#12301a",
+      "--color-danger": "#ff5f56", "--color-danger-bg": "rgba(255, 95, 86, 0.12)", "--color-on-danger": "#020a04",
+      "--shadow-sm": "0 0 0 1px rgba(57,255,106,.15)",
+      "--shadow-float": "0 0 0 1px rgba(57,255,106,.35), 0 0 24px rgba(57,255,106,.15)",
+      "--font-sans": MONO, "--font-mono": MONO, "--font-card": MONO,
+      "--roundness": "0", "--motion": "0.3",
+      "--texture-screen":
+        "repeating-linear-gradient(rgba(0,0,0,.2) 0 1px, transparent 1px 3px), " +
+        "radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.5))",
+      "--texture-card": "linear-gradient(rgba(57,255,106,.07), transparent 45%)",
+    },
+  },
+  {
+    name: "snow-fox",
+    colors: {
+      "--color-bg-base": "#1e211f", "--color-bg-sidebar": "#181a19", "--color-bg-surface": "#2a2d2a",
+      "--color-bg-hover": "#363a36", "--color-title-bar": "#121413", "--color-sidebar-header": "#151716",
+      "--color-bg-reader": "#222523", "--color-bg-desk": "#1b1d1c", "--color-bg-editor": "dark",
+      "--color-fg-primary": "#ece9e2", "--color-fg-secondary": "#b5ada0", "--color-fg-tertiary": "#918b7f",
+      "--color-fg-icon": "#918b7f", "--color-accent": "#e07f35", "--color-accent-subtle": "#3a2a1c",
+      "--color-on-accent": "#1a1209", "--color-border": "#3d403b", "--color-line": "#2f322e",
+      "--color-border-strong": "#7d786c", "--color-tree-indent": "#2c2f2b",
+      "--color-hl-1": "#7a4a1e", "--color-hl-2": "#4f5a2e", "--color-hl-3": "#2f4f5f", "--color-hl-4": "#6a2e24",
+      "--color-on-review": "#1a1209", "--color-review-again": "#e0634a", "--color-review-hard": "#e3a23b",
+      "--color-review-good": "#8fb36a", "--color-review-easy": "#8fb8c9",
+      "--color-graph-bg": "#1e211f", "--color-graph-label": "#d8d3c8", "--color-graph-outline": "#1e211f",
+      "--color-graph-outline-on": "on", "--color-graph-ring": "#1e211f", "--color-graph-ring-on": "off",
+      "--color-graph-link-style": "kind", "--color-graph-edge": "#4f524c", "--color-graph-document": "#e07f35",
+      "--color-graph-folder": "#8fb8c9", "--color-graph-flashcard": "#e0634a", "--color-graph-tag": "#a8b36a",
+      "--color-graph-deck": "#c9b48a", "--color-graph-link": "#e07f35", "--color-graph-disconnect": "#e0634a",
+      "--color-graph-inherit": "#8fb36a",
+      "--color-card": "#c2a679", "--color-card-edge": "#8e7651", "--color-card-ink": "#241a10",
+      "--color-card-ink-2": "#433528", "--color-card-line": "#a98f66", "--color-card-field": "#b49a70",
+      "--color-card-pile": "#a88e66", "--color-card-pile-edge": "#7a6545",
+      "--shadow-card": "inset 0 1px 0 rgba(255,255,255,.18), 0 2px 0 rgba(0,0,0,.35), 0 14px 30px -10px rgba(0,0,0,.6)",
+      "--color-pop-halo": "rgba(224, 127, 53, 0.25)",
+      "--color-kraft": "#2b2c2b", "--color-kraft-edge": "#141414", "--color-kraft-print": "#ece9e2",
+      "--color-box-slate": "#3a5560", "--color-box-sage": "#4f5a2e", "--color-box-ochre": "#8a4f22",
+      "--color-box-brick": "#6a2e24", "--color-box-plum": "#7a6648", "--color-box-ink": "#333533",
+      "--color-danger": "#e0634a", "--color-danger-bg": "rgba(224, 99, 74, 0.14)", "--color-on-danger": "#1a1209",
+      "--shadow-sm": "0 1px 2px rgba(0,0,0,.4)",
+      "--shadow-float": "0 8px 28px -4px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.3)",
+      "--font-sans": 'Bahnschrift, "DIN Alternate", "Roboto Condensed", "Noto Sans", sans-serif',
+      "--font-mono": MONO,
+      "--font-card": 'Bahnschrift, "DIN Alternate", "Roboto Condensed", "Noto Sans", sans-serif',
+      "--roundness": "0.6", "--motion": "0.9",
+      "--texture-screen":
+        "radial-gradient(1.5px 1.5px at 30px 40px, rgba(255,255,255,.35), transparent) 0 0 / 260px 180px, " +
+        "radial-gradient(1px 1px at 150px 20px, rgba(255,255,255,.3), transparent) 0 0 / 260px 180px, " +
+        "radial-gradient(2px 2px at 210px 120px, rgba(255,255,255,.22), transparent) 0 0 / 260px 180px, " +
+        "radial-gradient(1px 1px at 90px 150px, rgba(255,255,255,.3), transparent) 0 0 / 260px 180px, " +
+        "radial-gradient(ellipse at 15% 0%, rgba(200,210,200,.06), transparent 60%)",
+      "--texture-card":
+        "radial-gradient(1.5px 1.5px at 18% 10%, rgba(255,255,255,.75), transparent), " +
+        "radial-gradient(1px 1px at 72% 7%, rgba(255,255,255,.65), transparent), " +
+        "radial-gradient(1.5px 1.5px at 88% 20%, rgba(255,255,255,.55), transparent), " +
+        "repeating-linear-gradient(0deg, rgba(60,40,20,.07) 0 1px, transparent 1px 3px), " +
+        "repeating-linear-gradient(90deg, rgba(60,40,20,.05) 0 1px, transparent 1px 3px)",
+    },
+  },
+];
