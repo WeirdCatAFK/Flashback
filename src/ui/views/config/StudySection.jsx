@@ -52,7 +52,7 @@ export default function StudySection({ prefs, diary, studyRecord }) {
 
   return (
     <>
-      <ConfigRow id="scheduler" hint={algoHint(pending ?? algorithm, t)}>
+      <ConfigRow label={t('Scheduler')} hint={algoHint(pending ?? algorithm, t)} words="srs algorithm leitner sm-2 sm2 fsrs">
         <SegmentedControl
           label={t('Scheduler')}
           value={pending ?? algorithm}
@@ -76,7 +76,8 @@ export default function StudySection({ prefs, diary, studyRecord }) {
 
       {algorithm === 'fsrs' && (
         <>
-          <ConfigRow id="retention" htmlFor="cf-retention">
+          <ConfigRow label={t('Desired retention')} htmlFor="cf-retention" words="fsrs"
+            hint={t('Higher means more reviews and stronger recall; lower, fewer reviews. 90% is a good default.')}>
             <span className="cf-range">
               <input id="cf-retention" type="range" min={0.7} max={0.97} step={0.01} value={retention}
                 onChange={(e) => setRetention(e.target.value)} />
@@ -87,15 +88,18 @@ export default function StudySection({ prefs, diary, studyRecord }) {
         </>
       )}
 
-      <ConfigRow id="order" htmlFor="cf-order" hint={orderHint(order, t)}>
-        <select id="cf-order" className="field field--sm cf-select" value={order} onChange={(e) => setOrder(e.target.value)}>
-          <option value="interleaved">{t('Interleaved')}</option>
-          <option value="shuffle">{t('Shuffled')}</option>
-          <option value="priority">{t('By category priority')}</option>
-        </select>
+      <ConfigRow label={t('Card order')} htmlFor="cf-order" hint={orderHint(order, t)} words="trainer">
+        {(s) => (
+          <select id="cf-order" className="field field--sm cf-select" value={order} onChange={(e) => setOrder(e.target.value)}>
+            <option value="interleaved">{s('Interleaved')}</option>
+            <option value="shuffle">{s('Shuffled')}</option>
+            <option value="priority">{s('By category priority')}</option>
+          </select>
+        )}
       </ConfigRow>
 
-      <ConfigRow id="maxNew">
+      <ConfigRow label={t('New cards a day')} words="limit per day"
+        hint={t('The Trainer starts each day from this; you can change it for a session there.')}>
         <Stepper
           label={t('New cards a day')}
           display={maxNew}
@@ -106,7 +110,7 @@ export default function StudySection({ prefs, diary, studyRecord }) {
         />
       </ConfigRow>
 
-      <ConfigRow id="diary">
+      <ConfigRow label={studyRecord.prefLabel} hint={studyRecord.prefHint} words="diary logs summary record">
         <Toggle checked={diary.enabled} onChange={diary.setEnabled} ariaLabel={studyRecord.prefLabel} />
       </ConfigRow>
 

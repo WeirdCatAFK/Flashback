@@ -770,6 +770,13 @@
   color: var(--color-fg-tertiary);
 }
 
+/* Rows hide themselves when they miss the search; these hide what is left empty. */
+.cf-hits:not(:has(.cf-row)),
+.cf-hits .cf-group:not(:has(.cf-row)),
+.cf-pane__inner:has(.cf-hits .cf-row) > .cf-none {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .cf-view {
     flex-direction: column;

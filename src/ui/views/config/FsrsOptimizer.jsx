@@ -27,7 +27,8 @@ export default function FsrsOptimizer() {
         : null);
 
   return (
-    <ConfigRow id="optimize" hint={outcome ?? standing}>
+    <ConfigRow label={t('Fit to your reviews')} words="fsrs optimize parameters weights"
+      hint={outcome ?? standing ?? t('Fit the memory model to your own review history for more accurate scheduling.')}>
       <button type="button" className="btn btn--quiet btn--sm" onClick={run} disabled={running || !enough}>
         {running ? t('Fitting…') : t('Optimize')}
       </button>

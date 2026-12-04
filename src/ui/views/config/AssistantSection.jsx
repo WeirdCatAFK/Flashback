@@ -3,7 +3,7 @@ import { getMcpConfig } from '../../api/desktop';
 import { useT } from '../../translations/index';
 import { Rich } from '../../translations/components.jsx';
 import ConfigRow from './ConfigRow';
-import { useSearching } from './rowsContext.js';
+import { useSearching } from './searchContext.js';
 
 const COPIED_MS = 1800;
 
@@ -47,7 +47,8 @@ export default function AssistantSection({ diaryAccess, onDiaryAccess }) {
           {t('Connect an AI assistant to this vault. It can search your notes, draft cards from a document and add them to a deck, from a conversation.')}
         </p>
       )}
-      <ConfigRow id="mcp" stack>
+      <ConfigRow label={t('Connect an assistant')} stack words="mcp claude config token"
+        hint={t('Paste this into the assistant’s settings; Flashback needs to be running.')}>
         <div className="cf-mcp">
           <Snippet />
           <ul className="cf-where">
@@ -62,12 +63,15 @@ export default function AssistantSection({ diaryAccess, onDiaryAccess }) {
           </ul>
         </div>
       </ConfigRow>
-      <ConfigRow id="diaryAccess" htmlFor="cf-diary-access">
-        <select id="cf-diary-access" className="field field--sm cf-select" value={diaryAccess} onChange={(e) => onDiaryAccess(e.target.value)}>
-          <option value="none">{t('Nothing')}</option>
-          <option value="summaries">{t('Daily summaries')}</option>
-          <option value="full">{t('Summaries and entries')}</option>
-        </select>
+      <ConfigRow label={t('What assistants may read from your diary')} htmlFor="cf-diary-access" words="mcp diary logs privacy access"
+        hint={t('Summaries are review counts, pass rates and streaks; entries are anything you wrote. This governs Flashback’s assistant only: one that can run commands on this computer can read the files anyway.')}>
+        {(s) => (
+          <select id="cf-diary-access" className="field field--sm cf-select" value={diaryAccess} onChange={(e) => onDiaryAccess(e.target.value)}>
+            <option value="none">{s('Nothing')}</option>
+            <option value="summaries">{s('Daily summaries')}</option>
+            <option value="full">{s('Summaries and entries')}</option>
+          </select>
+        )}
       </ConfigRow>
     </>
   );

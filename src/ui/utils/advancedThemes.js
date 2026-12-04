@@ -123,7 +123,7 @@ export const ADVANCED_THEME_RULES = [
     },
   },
   {
-    name: "snow-fox",
+    name: "violin-studio",
     colors: {
       "--color-bg-base": "#1e211f", "--color-bg-sidebar": "#181a19", "--color-bg-surface": "#2a2d2a",
       "--color-bg-hover": "#363a36", "--color-title-bar": "#121413", "--color-sidebar-header": "#151716",

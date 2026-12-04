@@ -2,7 +2,7 @@ import Toggle from '../../components/base/Toggle';
 import { identityError } from '../../../shared/identity.js';
 import { useT } from '../../translations/index';
 import ConfigRow from './ConfigRow';
-import { useSearching } from './rowsContext.js';
+import { useSearching } from './searchContext.js';
 
 function problemText(problem, t) {
   if (!problem) return null;
@@ -45,11 +45,11 @@ export default function IdentitySection({ identity: id }) {
         </>
       )}
 
-      <ConfigRow id="name" htmlFor="cf-name">
+      <ConfigRow label={t('Name')} htmlFor="cf-name" words="identity author">
         <input id="cf-name" className="field field--sm cf-in" value={id.global.name} autoComplete="off"
           placeholder={fallback?.name} onChange={(e) => id.setGlobalField('name', e.target.value)} />
       </ConfigRow>
-      <ConfigRow id="email" htmlFor="cf-email">
+      <ConfigRow label={t('Email')} htmlFor="cf-email" words="identity author">
         <input id="cf-email" className="field field--sm cf-in" type="email" value={id.global.email} autoComplete="off"
           placeholder={fallback?.email} onChange={(e) => id.setGlobalField('email', e.target.value)} />
       </ConfigRow>
@@ -63,7 +63,8 @@ export default function IdentitySection({ identity: id }) {
         </div>
       )}
 
-      <ConfigRow id="override">
+      <ConfigRow label={t('A different identity in this vault')} words="override vault identity"
+        hint={t('A work address on a work vault, say. Kept for this vault only.')}>
         <Toggle checked={id.override !== null} disabled={!id.vaultId || !!id.busy} onChange={id.toggleOverride}
           ariaLabel={t('A different identity in this vault')} />
       </ConfigRow>

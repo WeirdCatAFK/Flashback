@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LoadingState, ErrorState } from '../../components/base/StateView';
 import useKeybindings from '../../hooks/useKeybindings';
 import { isDesktop } from '../../api/desktop';
@@ -7,8 +7,8 @@ import { useT, LOCALE_OPTIONS } from '../../translations/index';
 import { loadCustomThemes } from '../../utils/customThemes';
 import { themeLabel } from '../../utils/themes';
 import { diaryLabels, isSharedVault } from '../../utils/diaryLabels.js';
-import { SECTIONS, sectionName, settingRows, searchSettings, hitsBySection, changedShortcuts, diaryAccessOf } from './settings.js';
-import { RowsContext } from './rowsContext.js';
+import { SECTIONS, sectionName, changedShortcuts, diaryAccessOf } from './settings.js';
+import { SearchContext } from './searchContext.js';
 import useConfig from './useConfig';
 import useSrsPrefs, { useDiaryPref } from '../../utils/useSrsPrefs';
 import useIdentity from './useIdentity';
@@ -57,10 +57,7 @@ export default function ConfigView({
   const paneRef = useRef(null);
 
   const diaryAccess = diaryAccessOf(cfg.form?.mcpDiaryAccess);
-  const ctx = { fsrs: prefs.algorithm === 'fsrs', desktop, customPath: !!cfg.form?.isCustomPath, shared, studyRecord };
-  const rows = settingRows(t, ctx);
-  const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
-  const hits = query.trim() ? searchSettings(rows, query) : null;
+  const searched = query.trim();
 
   useEffect(() => {
     if (!isActive) return undefined;
@@ -125,16 +122,20 @@ export default function ConfigView({
   };
 
   let pane;
-  if (hits) {
-    const groups = hitsBySection(hits);
-    pane = groups.length ? groups.map((g) => (
-      <section key={g.section} className="cf-hits" aria-label={sectionName(g.section, t)}>
-        <button type="button" className="cf-hits__section" onClick={() => go(g.section)}>
-          {sectionName(g.section, t)} <span aria-hidden="true">›</span>
-        </button>
-        <RowsContext.Provider value={{ rows: byId, only: g.ids }}>{body(g.section)}</RowsContext.Provider>
-      </section>
-    )) : <p className="cf-none">{t('No setting matches “{query}”.', { query: query.trim() })}</p>;
+  if (searched) {
+    pane = (
+      <SearchContext.Provider value={searched}>
+        {SECTIONS.map(({ id }) => (
+          <section key={id} className="cf-hits" aria-label={sectionName(id, t)}>
+            <button type="button" className="cf-hits__section" onClick={() => go(id)}>
+              {sectionName(id, t)} <span aria-hidden="true">›</span>
+            </button>
+            {body(id)}
+          </section>
+        ))}
+        <p className="cf-none">{t('No setting matches “{query}”.', { query: searched })}</p>
+      </SearchContext.Provider>
+    );
   } else if (current === 'look' && editorOpen) {
     pane = (
       <ThemeEditor onSaved={() => onCustomThemesChange(loadCustomThemes())} onThemeChange={onThemeChange}
@@ -147,7 +148,7 @@ export default function ConfigView({
           <h2>{sectionName(current, t)}</h2>
           {scopeOf(current) && <span className="cf-scope">{scopeOf(current)}</span>}
         </header>
-        <RowsContext.Provider value={{ rows: byId, only: null }}>{body(current)}</RowsContext.Provider>
+        {body(current)}
       </>
     );
   }
@@ -165,7 +166,7 @@ export default function ConfigView({
         </div>
         <nav className="cf-index" aria-label={t('Settings sections')}>
           {SECTIONS.map(({ id }) => (
-            <button key={id} type="button" className="cf-entry" aria-current={!hits && id === current ? 'page' : undefined} onClick={() => go(id)}>
+            <button key={id} type="button" className="cf-entry" aria-current={!searched && id === current ? 'page' : undefined} onClick={() => go(id)}>
               <span>{sectionName(id, t)}</span>
               <small>{summary[id]}</small>
             </button>

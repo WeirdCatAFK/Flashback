@@ -40,10 +40,11 @@ export default function AboutSection({ desktop, updates, onReplayTour }) {
     <>
       {desktop && (
         <>
-          <ConfigRow id="version">
+          <ConfigRow label={t('Version')} words="release">
             <span className="cf-static">{updates.version ? `v${updates.version}` : '—'}</span>
           </ConfigRow>
-          <ConfigRow id="updates">
+          <ConfigRow label={t('Updates')} words="update version release"
+            hint={t('Flashback checks for updates and asks before downloading anything.')}>
             <span className="cf-update">
               <button type="button" className="btn btn--quiet btn--sm" onClick={updates.check}
                 disabled={busy || status.state === 'checking' || status.state === 'downloading'}>
@@ -55,7 +56,7 @@ export default function AboutSection({ desktop, updates, onReplayTour }) {
         </>
       )}
       {onReplayTour && (
-        <ConfigRow id="tour">
+        <ConfigRow label={t('Welcome tour')} hint={t('The guided tour of Flashback’s features.')} words="getting started onboarding help">
           <button type="button" className="btn btn--quiet btn--sm" onClick={onReplayTour}>{t('Replay the tour')}</button>
         </ConfigRow>
       )}

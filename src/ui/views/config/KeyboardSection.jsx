@@ -3,14 +3,13 @@ import { keybindingActions, fixedShortcutGroups, saveKeybinding, resetKeybinding
 import useKeybindings from '../../hooks/useKeybindings';
 import { useT } from '../../translations/index';
 import ConfigRow from './ConfigRow';
-import { useRows, useSearching } from './rowsContext.js';
+import { useSearching } from './searchContext.js';
 
 const same = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 
 export default function KeyboardSection() {
   const { t } = useT();
   const map = useKeybindings();
-  const { only } = useRows();
   const searching = useSearching();
   const [recording, setRecording] = useState(null);
 
@@ -28,20 +27,19 @@ export default function KeyboardSection() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [recording]);
 
-  const shows = (ids) => !only || ids.some((id) => only.has(id));
   const groups = keybindingActions(t);
   const changed = groups.flatMap((g) => g.actions).some((a) => !same(map[a.id], a.default));
 
   return (
     <>
-      {groups.map((group) => shows(group.actions.map((a) => `key:${a.id}`)) && (
+      {groups.map((group) => (
         <div key={group.group} className="cf-group">
           <div className="cf-group__label">{group.group}</div>
           {group.actions.map((a) => {
             const keys = map[a.id] ?? [];
             const isChanged = !same(keys, a.default);
             return (
-              <ConfigRow key={a.id} id={`key:${a.id}`}>
+              <ConfigRow key={a.id} label={a.label} words={`${group.group} shortcut key`}>
                 <span className="cf-keys">
                   {recording === a.id
                     ? <span className="cf-capture">{t('Press a key…')}</span>
@@ -61,21 +59,18 @@ export default function KeyboardSection() {
         </div>
       ))}
 
-      {fixedShortcutGroups(t).map((group) => {
-        const ids = group.shortcuts.map((_, i) => `fixed:${group.group}:${i}`);
-        return shows(ids) && (
-          <div key={group.group} className="cf-group">
-            <div className="cf-group__label">{t('Always · {group}', { group: group.group })}</div>
-            {group.shortcuts.map((s, i) => (
-              <ConfigRow key={ids[i]} id={ids[i]}>
-                <span className="cf-keys">
-                  {s.keys.map((combo) => <kbd key={combo.join('+')}>{combo.join('+')}</kbd>)}
-                </span>
-              </ConfigRow>
-            ))}
-          </div>
-        );
-      })}
+      {fixedShortcutGroups(t).map((group) => (
+        <div key={group.group} className="cf-group">
+          <div className="cf-group__label">{t('Always · {group}', { group: group.group })}</div>
+          {group.shortcuts.map((s, i) => (
+            <ConfigRow key={i} label={s.label} words={`${group.group} shortcut key`}>
+              <span className="cf-keys">
+                {s.keys.map((combo) => <kbd key={combo.join('+')}>{combo.join('+')}</kbd>)}
+              </span>
+            </ConfigRow>
+          ))}
+        </div>
+      ))}
 
       {changed && !searching && (
         <div className="cf-actions">

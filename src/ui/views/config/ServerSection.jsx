@@ -1,7 +1,7 @@
 import { restartApp } from '../../api/desktop';
 import { useT } from '../../translations/index';
 import ConfigRow from './ConfigRow';
-import { useSearching } from './rowsContext.js';
+import { useSearching } from './searchContext.js';
 
 export default function ServerSection({ cfg }) {
   const { t } = useT();
@@ -12,19 +12,19 @@ export default function ServerSection({ cfg }) {
 
   return (
     <>
-      {!searching && <p className="cf-lede">{t('The API this app and your AI assistant talk to. Most people never change it.')}</p>}
-      <ConfigRow id="vault">
+      {!searching && <p className="cf-lede">{t('For local vaults the configuration of the internal flashback server')}</p>}
+      <ConfigRow label={t('Active vault')} hint={t('Switch vaults from the title bar.')} words="vault">
         <span className="cf-static">{form.vaultName ?? t('default')}</span>
       </ConfigRow>
-      <ConfigRow id="port" htmlFor="cf-port" restart>
+      <ConfigRow label={t('Port')} htmlFor="cf-port" restart words="api network restart">
         <input id="cf-port" className="field field--sm cf-in cf-num" type="number" value={form.port ?? 50500}
           onChange={(e) => cfg.change('port', Number(e.target.value))} />
       </ConfigRow>
-      <ConfigRow id="host" htmlFor="cf-host" restart>
+      <ConfigRow label={t('Host')} htmlFor="cf-host" restart words="api network localhost restart">
         <input id="cf-host" className="field field--sm cf-in" value={form.host ?? 'localhost'} onChange={(e) => cfg.change('host', e.target.value)} />
       </ConfigRow>
       {form.isCustomPath && (
-        <ConfigRow id="workspacePath">
+        <ConfigRow label={t('Workspace path')} words="folder location">
           <span className="cf-static">{form.customPath || '—'}</span>
         </ConfigRow>
       )}

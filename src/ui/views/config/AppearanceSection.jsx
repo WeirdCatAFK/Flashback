@@ -23,11 +23,11 @@ export default function AppearanceSection({ theme, onThemeChange, allThemes, zoo
 
   return (
     <>
-      <ConfigRow id="theme" stack>
-        {[
-          [t('Light'), inGroup('light')],
-          [t('Dark'), inGroup('dark')],
-          [t('Advanced'), inGroup('advanced')],
+      <ConfigRow label={t('Themes')} stack words="colours colors">
+        {(s) => [
+          [s('Light'), inGroup('light')],
+          [s('Dark'), inGroup('dark')],
+          [s('Advanced'), inGroup('advanced')],
         ].map(([label, ids]) => (
           <div key={label} role="radiogroup" aria-label={label}>
             <div className="cf-group__label">{label}</div>
@@ -39,7 +39,7 @@ export default function AppearanceSection({ theme, onThemeChange, allThemes, zoo
                     <i className="cf-theme__line" />
                     <i className="cf-theme__accent" />
                   </span>
-                  <span className="cf-theme__name">{themeLabel(t, id)}</span>
+                  <span className="cf-theme__name">{themeLabel(s, id)}</span>
                 </button>
               ))}
             </div>
@@ -47,16 +47,17 @@ export default function AppearanceSection({ theme, onThemeChange, allThemes, zoo
         ))}
       </ConfigRow>
 
-      <ConfigRow id="themeEditor">
+      <ConfigRow label={t('Theme editor')} words="custom colours colors json import export"
+        hint={t('Make your own theme!')}>
         <button type="button" className="btn btn--quiet btn--sm" onClick={onOpenEditor}>{t('Open the theme editor')}</button>
       </ConfigRow>
 
-      <ConfigRow id="language" htmlFor="cf-locale">
+      <ConfigRow label={t('Language')} hint={t('Interface language.')} htmlFor="cf-locale" words="locale translation">
         <LanguagePicker id="cf-locale" className="field field--sm cf-select" />
       </ConfigRow>
 
       {onZoomChange && (
-        <ConfigRow id="zoom">
+        <ConfigRow label={t('Zoom')} hint={t('Also Ctrl + and Ctrl −; Ctrl 0 resets.')} words="size scale text">
           <Stepper
             label={t('Zoom')}
             display={`${Math.round(zoom * 100)}%`}
@@ -70,11 +71,13 @@ export default function AppearanceSection({ theme, onThemeChange, allThemes, zoo
         </ConfigRow>
       )}
 
-      <ConfigRow id="treeIcons">
+      <ConfigRow label={t('Icons in the file tree')} words="file tree icons"
+        hint={t('A small icon for each document and folder in the Documents tree.')}>
         <Toggle checked={treeIcons} onChange={(on) => { setTreeIcons(on); setTreeIconsState(on); }} ariaLabel={t('Icons in the file tree')} />
       </ConfigRow>
 
-      <ConfigRow id="coverMotion">
+      <ConfigRow label={t('Moving covers')} words="cover animation motion animated"
+        hint={t('Some drawn covers move slowly: a star turns, a figure draws itself. Off keeps every cover still and does no drawing work.')}>
         <Toggle checked={coverMotion} onChange={(on) => { setCoverMotion(on); setCoverMotionState(on); }} ariaLabel={t('Moving covers')} />
       </ConfigRow>
     </>

@@ -15,7 +15,7 @@ export const DARK_THEMES = [
   "focus-blue-lamp",
 ];
 
-export const ADVANCED_THEMES = ["blueprint", "field-notebook", "matrix", "snow-fox"];
+export const ADVANCED_THEMES = ["blueprint", "field-notebook", "matrix", "violin-studio"];
 
 export const THEMES = [...LIGHT_THEMES, ...DARK_THEMES, ...ADVANCED_THEMES];
 
@@ -63,7 +63,7 @@ export function themeLabel(t, id) {
     case "blueprint": return t("Blueprint");
     case "field-notebook": return t("Field notebook");
     case "matrix": return t("Matrix");
-    case "snow-fox": return t("Snow fox");
+    case "violin-studio": return t("Violin studio");
     default: return id;
   }
 }
