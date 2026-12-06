@@ -1,3 +1,5 @@
+import os from 'os';
+import path from 'path';
 import * as vaultRows from '../resources/db/vault.js';
 import * as Transfer from './vaultTransfer.js';
 import { maxUpload } from './uploads.js';
@@ -53,8 +55,34 @@ export async function receiveBundle(file) {
     Transfer.assertEmptyTarget(target());
     const accounts = getConfig()?.singleVault ? getAccountsPath() : null;
     const { replaceVault } = await import('../../vaultSession.js');
+    let accountsReplaced = false;
     await replaceVault(async () => {
         Transfer.extractBundle(file, { ...target(), accounts });
+        accountsReplaced = Boolean(accounts) && meta.origin === 'server';
     });
-    return { ok: true, counts: await vaultRows.countContent() };
+    return { ok: true, counts: await vaultRows.countContent(), accountsReplaced };
+}
+
+/**
+ * Writes a migration bundle of this vault to a temp file, for download.
+ * A server's bundle carries accounts.db, so every member keeps their account on the next server; a desktop's never does.
+ */
+export async function buildBundle() {
+    const { sealEmitter } = await import('../../seal/seal.js');
+    await sealEmitter.quiesce();
+    const config = getConfig() ?? {};
+    const origin = config.singleVault ? 'server' : 'desktop';
+    const status = await migrationStatus();
+    const name = `${config.vaultName ?? 'vault'}-${new Date().toISOString().slice(0, 10)}.flashback-vault.zip`;
+    const file = path.join(os.tmpdir(), `flashback-bundle-${process.pid}-${Date.now()}.zip`);
+    const written = Transfer.writeBundle({
+        vaultDir: getVaultPath(),
+        workspace: getWorkspacePath(),
+        progress: getProgressDatabasePath(),
+        outFile: file,
+        origin,
+        accountsFile: origin === 'server' ? getAccountsPath() : null,
+        meta: { appVersion: status.appVersion, formatVersion: status.formatVersion, counts: status.counts },
+    });
+    return { ...written, file, name };
 }

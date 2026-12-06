@@ -36,6 +36,13 @@ export function create(session) {
     return id;
 }
 
+/** Gives a session to another account: after a vault import replaced accounts.db, its uploader's account no longer exists. */
+export function handOver(id, accountId) {
+    const session = read(id);
+    if (!session) return;
+    writeJson(path.join(dirOf(id), 'session.json'), { ...session, accountId });
+}
+
 export function list() {
     if (!fs.existsSync(root())) return [];
     return fs.readdirSync(root()).filter((name) => ID.test(name));

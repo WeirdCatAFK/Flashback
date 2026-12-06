@@ -50,17 +50,24 @@ function addSnapshot(zip, file, name) {
     }
 }
 
-/** Writes a migration bundle. meta = { appVersion, formatVersion, counts }. */
-export function writeBundle({ vaultDir, outFile, origin, includeHistory = true, accountsFile = null, meta }) {
+/**
+ * Writes a migration bundle. meta = { appVersion, formatVersion, counts }.
+ * workspace and progress default to their places inside vaultDir; a vault with custom paths passes them.
+ */
+export function writeBundle({ vaultDir, outFile, origin, includeHistory = true, accountsFile = null, meta, workspace = null, progress = null }) {
     if (origin !== 'desktop' && origin !== 'server') throw new Error(`Unknown bundle origin: ${origin}`);
-    const workspace = assertExportable(vaultDir);
+    if (workspace) {
+        if (!fs.existsSync(workspace)) throw new Error(`No workspace at ${workspace}.`);
+    } else {
+        workspace = assertExportable(vaultDir);
+    }
     const zip = new AdmZip();
     addWorkspace(zip, workspace, { includeHistory });
 
     const manifest = path.join(vaultDir, 'vault.json');
     if (fs.existsSync(manifest)) zip.addLocalFile(manifest);
-    const progress = path.join(vaultDir, 'progress.db');
-    if (fs.existsSync(progress)) addSnapshot(zip, progress, 'progress.db');
+    const progressFile = progress ?? path.join(vaultDir, 'progress.db');
+    if (fs.existsSync(progressFile)) addSnapshot(zip, progressFile, 'progress.db');
     if (origin === 'server' && accountsFile && fs.existsSync(accountsFile)) addSnapshot(zip, accountsFile, 'accounts.db');
 
     const bundle = { bundleVersion: BUNDLE_VERSION, origin, ...meta };

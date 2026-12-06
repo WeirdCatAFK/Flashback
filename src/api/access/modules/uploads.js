@@ -14,6 +14,7 @@ import * as Vault from './vault.js';
 import { get as getConfig } from '../primitives/config.js';
 import { getStorageReport, parseSize } from '../primitives/storage.js';
 import { runWithAccount } from '../../requestContext.js';
+import { getAuthorAccount } from '../primitives/accounts.js';
 import { requiredRole } from '../../auth/permissions.js';
 import { atLeast } from '../../../shared/roles.js';
 
@@ -55,7 +56,11 @@ const TARGETS = {
     vault: {
         route: ['vault', 'POST', '/migrate'],
         valid: () => true,
-        run: (file) => Vault.receiveBundle(file),
+        run: async (file, t, session) => {
+            const result = await Vault.receiveBundle(file);
+            if (result.accountsReplaced) Staging.handOver(session.id, (await getAuthorAccount()).id);
+            return result;
+        },
     },
     subscription: {
         route: ['subscriptions', 'POST', '/import'],

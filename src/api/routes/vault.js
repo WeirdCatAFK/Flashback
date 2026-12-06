@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { Router } from 'express';
 import * as Vault from '../access/modules/vault.js';
 import { ensureManifest } from '../access/primitives/vault.js';
@@ -53,6 +54,12 @@ router.post('/switch', catchError(async (req, res) => {
 
 router.get('/migration', catchError(async (req, res) => {
     res.json(await Vault.migrationStatus());
+}));
+
+router.get('/migration-bundle', catchError(async (req, res) => {
+    const bundle = await Vault.buildBundle();
+    res.on('close', () => fs.rm(bundle.file, { force: true }, () => {}));
+    res.download(bundle.file, bundle.name);
 }));
 
 router.post('/release', catchError(async (req, res) => {
