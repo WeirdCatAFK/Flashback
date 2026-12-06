@@ -71,6 +71,22 @@ describe('runChunkedUpload', () => {
         );
     });
 
+    test('keeps waiting while the server swaps the vault, past the retry budget', async () => {
+        const { http } = fakeHttp();
+        const request = http.request;
+        let switchingPolls = 0;
+        http.request = async (method, path, body) => {
+            if (method === 'GET' && path === '/api/uploads/s1' && http.completed && switchingPolls < 20) {
+                switchingPolls += 1;
+                throw Object.assign(new Error('Vault switch in progress'), { status: 503, switching: true });
+            }
+            return request(method, path, body);
+        };
+        const result = await runChunkedUpload({ ...source(10), name: 'v.zip', target: { kind: 'vault' }, http, sleep: noSleep });
+        assert.deepEqual(result, { ok: true, counts: 1 });
+        assert.equal(switchingPolls, 20);
+    });
+
     test('reports progress up to 100', async () => {
         const { http } = fakeHttp();
         const seen = [];

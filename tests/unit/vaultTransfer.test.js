@@ -87,6 +87,30 @@ describe('vaultTransfer', () => {
         assert.equal(fs.readFileSync(path.join(target.vaultPath, 'vault.json'), 'utf8'), '{"id":"local"}');
     });
 
+    it('leaves the target untouched when extraction fails partway', () => {
+        const broken = path.join(ROOT, 'broken.zip');
+        const zip = new AdmZip();
+        zip.addFile('bundle.json', Buffer.from(JSON.stringify({ bundleVersion: 1, origin: 'server', ...META })));
+        zip.addFile('workspace/a.md', Buffer.from('a'));
+        zip.addFile('workspace/x', Buffer.from('a file'));
+        zip.addFile('workspace/x/y.md', Buffer.from('cannot live under a file'));
+        zip.addFile('progress.db', Buffer.from('new progress'));
+        zip.addFile('accounts.db', Buffer.from('new accounts'));
+        zip.writeZip(broken);
+
+        const target = emptyTarget('broken');
+        fs.writeFileSync(path.join(target.workspace, '_categories.json'), '[]');
+        new Database(target.progress).close();
+        const oldProgress = fs.readFileSync(target.progress);
+        fs.writeFileSync(target.accounts, 'old accounts');
+        assert.throws(() => Transfer.extractBundle(broken, target));
+
+        assert.deepEqual(fs.readdirSync(target.workspace), ['_categories.json']);
+        assert.deepEqual(fs.readFileSync(target.progress), oldProgress);
+        assert.equal(fs.readFileSync(target.accounts, 'utf8'), 'old accounts');
+        assert.deepEqual(fs.readdirSync(target.vaultPath).sort(), ['accounts.db', 'progress.db', 'workspace'], 'no staging folder is left behind');
+    });
+
     it('rejects zip-slip entries', () => {
         const evil = path.join(ROOT, 'evil.zip');
         const zip = new AdmZip();

@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import AdmZip from 'adm-zip';
 import { snapshotDatabase, hasProgress } from '../resources/db/snapshot.js';
+import { renameWithRetry } from '../resources/files.js';
 
 export const BUNDLE_VERSION = 1;
 const SCAFFOLDING = new Set(['.git', '_decks', '_categories.json']);
@@ -112,7 +113,7 @@ export function assertEmptyTarget({ workspace, progress }) {
     if (fs.existsSync(progress) && hasProgress(progress)) throw new Error('The target progress.db already holds progress. Import only into a new vault.');
 }
 
-/** Maps every workspace/ entry to its target path, refusing any that would land outside the workspace. Nothing is written. */
+/** Maps every workspace/ entry to its path inside the workspace, refusing any that would land outside it. Nothing is written. */
 function planWorkspace(zip, workspace) {
     const root = path.resolve(workspace);
     const plan = [];
@@ -121,30 +122,95 @@ function planWorkspace(zip, workspace) {
         const relative = entry.entryName.slice('workspace/'.length);
         const target = path.resolve(root, relative);
         if (path.isAbsolute(relative) || !target.startsWith(root + path.sep)) throw new Error(`Unsafe path in zip: ${entry.entryName}`);
-        plan.push({ entry, target });
+        plan.push({ entry, relative: path.relative(root, target) });
     }
     return plan;
 }
 
-/** Empties the workspace and writes the zip's workspace/ entries into it. Every path is checked before the first write. */
-export function extractWorkspace(zip, workspace) {
-    const plan = planWorkspace(zip, workspace);
-    fs.mkdirSync(workspace, { recursive: true });
-    for (const name of fs.readdirSync(workspace)) fs.rmSync(path.join(workspace, name), { recursive: true, force: true });
-    for (const { entry, target } of plan) {
-        fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.writeFileSync(target, entry.getData());
+const stamp = () => `${process.pid}-${Date.now()}`;
+const removeTree = (p) => fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+
+/**
+ * Moves each staged path over its live one. The live paths are first moved aside, so a failure part way puts every one back.
+ * A swap with no `staged` only moves the live path aside, for files such as a WAL that must not outlive their database.
+ */
+function swapIn(swaps) {
+    const id = stamp();
+    const done = [];
+    try {
+        for (const { staged, live } of swaps) {
+            const aside = fs.existsSync(live) ? `${live}.replaced-${id}` : null;
+            if (aside) renameWithRetry(live, aside);
+            done.push({ live, aside, placed: false });
+            if (staged) {
+                renameWithRetry(staged, live);
+                done.at(-1).placed = true;
+            }
+        }
+    } catch (err) {
+        for (const { live, aside, placed } of done.reverse()) {
+            try {
+                if (placed) removeTree(live);
+                if (aside) renameWithRetry(aside, live);
+            } catch {
+            }
+        }
+        throw err;
+    }
+    for (const { aside } of done) {
+        if (!aside) continue;
+        try {
+            removeTree(aside);
+        } catch {
+        }
     }
 }
 
-function replaceDatabase(file, data) {
-    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(`${file}${suffix}`, { force: true });
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, data);
+/** Writes the zip's workspace/ entries into a staging folder beside the workspace. Every path is checked before the first write. */
+function stageWorkspace(zip, workspace) {
+    const plan = planWorkspace(zip, workspace);
+    const staged = `${path.resolve(workspace)}.incoming-${stamp()}`;
+    try {
+        fs.mkdirSync(staged, { recursive: true });
+        for (const { entry, relative } of plan) {
+            const target = path.join(staged, relative);
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            fs.writeFileSync(target, entry.getData());
+        }
+    } catch (err) {
+        removeTree(staged);
+        throw err;
+    }
+    return staged;
 }
+
+/** Replaces the workspace with the zip's workspace/ entries, or leaves it as it was when any write fails. */
+export function extractWorkspace(zip, workspace) {
+    const staged = stageWorkspace(zip, workspace);
+    try {
+        swapIn([{ staged, live: path.resolve(workspace) }]);
+    } catch (err) {
+        removeTree(staged);
+        throw err;
+    }
+}
+
+function stageFile(data, live) {
+    const staged = `${live}.incoming-${stamp()}`;
+    fs.mkdirSync(path.dirname(live), { recursive: true });
+    fs.writeFileSync(staged, data);
+    return staged;
+}
+
+const databaseSwaps = (staged, live) => [
+    { staged, live },
+    { staged: null, live: `${live}-wal` },
+    { staged: null, live: `${live}-shm` },
+];
 
 /**
  * Extracts a migration bundle into an empty vault. The databases must be closed.
+ * Everything is written beside its place first and then moved in, so a failure leaves the vault as it was.
  * accounts.db is written only when `accounts` names a path and the bundle carries one.
  * keepManifest keeps the target's vault.json, so a desktop vault restored from a bundle keeps the id its registry knows.
  */
@@ -154,15 +220,40 @@ export function extractBundle(zipFile, { workspace, progress, vaultPath, account
     assertEmptyTarget({ workspace, progress });
     planWorkspace(zip, workspace);
 
-    extractWorkspace(zip, workspace);
-    const progressEntry = zip.getEntry('progress.db');
-    if (progressEntry) replaceDatabase(progress, progressEntry.getData());
-    const manifest = zip.getEntry('vault.json');
-    if (manifest && !keepManifest) {
-        fs.mkdirSync(vaultPath, { recursive: true });
-        fs.writeFileSync(path.join(vaultPath, 'vault.json'), manifest.getData());
+    const staged = [];
+    const swaps = [];
+    try {
+        const workspaceStage = stageWorkspace(zip, workspace);
+        staged.push(workspaceStage);
+        swaps.push({ staged: workspaceStage, live: path.resolve(workspace) });
+
+        const progressEntry = zip.getEntry('progress.db');
+        if (progressEntry) {
+            const file = stageFile(progressEntry.getData(), progress);
+            staged.push(file);
+            swaps.push(...databaseSwaps(file, progress));
+        }
+        const manifest = zip.getEntry('vault.json');
+        if (manifest && !keepManifest) {
+            const file = stageFile(manifest.getData(), path.join(vaultPath, 'vault.json'));
+            staged.push(file);
+            swaps.push({ staged: file, live: path.join(vaultPath, 'vault.json') });
+        }
+        const accountsEntry = zip.getEntry('accounts.db');
+        if (accounts && accountsEntry) {
+            const file = stageFile(accountsEntry.getData(), accounts);
+            staged.push(file);
+            swaps.push(...databaseSwaps(file, accounts));
+        }
+        swapIn(swaps);
+    } catch (err) {
+        for (const file of staged) {
+            try {
+                removeTree(file);
+            } catch {
+            }
+        }
+        throw err;
     }
-    const accountsEntry = zip.getEntry('accounts.db');
-    if (accounts && accountsEntry) replaceDatabase(accounts, accountsEntry.getData());
     return meta;
 }

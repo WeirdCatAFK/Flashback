@@ -149,6 +149,18 @@ describe('receiving a vault bundle on a server', () => {
         assert.equal(res.status, 403);
     });
 
+    it('a new vault upload replaces the abandoned ones of the same account', async () => {
+        const ids = [];
+        for (let i = 0; i < 4; i += 1) {
+            const res = await call('author', 'POST', '/uploads', { name: 'v.zip', size: 10, target: { kind: 'vault' } });
+            assert.equal(res.status, 201, await res.clone().text());
+            ids.push((await res.json()).id);
+        }
+        for (const id of ids.slice(0, 3)) assert.equal((await call('author', 'GET', `/uploads/${id}`)).status, 404);
+        assert.equal((await call('author', 'GET', `/uploads/${ids[3]}`)).status, 200);
+        await call('author', 'DELETE', `/uploads/${ids[3]}`);
+    });
+
     it('author uploads a desktop bundle, and the job finishes', async () => {
         const data = fs.readFileSync(BUNDLE);
         const state = await Promise.race([
@@ -172,6 +184,13 @@ describe('receiving a vault bundle on a server', () => {
         assert.match(state.error, /already holds/);
         const status = await (await call('author', 'GET', '/vault/migration')).json();
         assert.deepEqual(status.counts, source.counts);
+    });
+
+    it('a swap that fails reopens the vault and reports the error', async () => {
+        await assert.rejects(() => replaceVault(() => { throw new Error('disk full'); }), /disk full/);
+        assert.equal((await call('author', 'GET', '/vault')).status, 200);
+        const status = await (await call('author', 'GET', '/vault/migration')).json();
+        assert.deepEqual(status.counts, source.counts, 'the index still answers');
     });
 
     it('requests during the swap get 503 switching, then normal service', async () => {

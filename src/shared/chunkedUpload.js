@@ -5,6 +5,8 @@
 export const RETRY_WAITS_MS = [1000, 2000, 4000, 8000, 16000];
 export const STALL_LIMIT_MS = 5 * 60 * 1000;
 export const PARALLEL_CHUNKS = 3;
+/** How long a server may stay busy (503) while it imports, as when it swaps in a whole vault. */
+export const IMPORT_BUSY_LIMIT_MS = 60 * 60 * 1000;
 
 /** The byte ranges of the chunks of a file. An empty file is one empty chunk, so it still uploads. */
 export function chunkRanges(size, chunkSize) {
@@ -100,8 +102,16 @@ export async function runChunkedUpload({ size, name, target, readChunk, sha256, 
 
     onProgress(100);
     await withRetries(() => http.request("POST", `${base}/complete`), sleep);
+    const importStarted = now();
     for (let attempt = 0; ; attempt += 1) {
-      const state = await withRetries(() => http.request("GET", base), sleep);
+      let state;
+      try {
+        state = await withRetries(() => http.request("GET", base), sleep);
+      } catch (err) {
+        if (err?.status !== 503 || now() - importStarted >= IMPORT_BUSY_LIMIT_MS) throw err;
+        await sleep(pollWait(attempt));
+        continue;
+      }
       if (state.state === "done") return state.result;
       if (state.state === "failed") throw new Error(state.error);
       await sleep(pollWait(attempt));
