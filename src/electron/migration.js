@@ -23,15 +23,41 @@ export function readBundleMeta(file) {
   return JSON.parse(entry.getData().toString("utf8"));
 }
 
-export function createMigrationClient({ fetchImpl = fetch, sleep = wait } = {}) {
+/** How long each kind of request may go unanswered. A chunk is 8 MB, so it gets room for a slow uplink; packing a large vault takes minutes. */
+export const TIMEOUTS = { request: 60_000, chunk: 300_000, bundle: 600_000 };
+
+/** Fetches with a time limit, so a server that stops answering becomes an error instead of a wait that never ends. */
+function timedFetch(fetchImpl, ms) {
+  return async (url, init = {}) => {
+    const timer = new AbortController();
+    const clock = setTimeout(() => timer.abort(), ms);
+    const signal = init.signal ? AbortSignal.any([init.signal, timer.signal]) : timer.signal;
+    try {
+      return await fetchImpl(url, { ...init, signal });
+    } catch (err) {
+      if (timer.signal.aborted && !init.signal?.aborted) {
+        throw migrationError("timeout", `${new URL(url).host} did not answer within ${Math.round(ms / 1000)} seconds. Check that it is running and reachable, then try again.`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(clock);
+    }
+  };
+}
+
+export function createMigrationClient({ fetchImpl = fetch, sleep = wait, timeouts = {} } = {}) {
+  const limits = { ...TIMEOUTS, ...timeouts };
+  const requestFetch = timedFetch(fetchImpl, limits.request);
+  const chunkFetch = timedFetch(fetchImpl, limits.chunk);
+  const bundleFetch = timedFetch(fetchImpl, limits.bundle);
   /** A JSON client for one server. A token that stops working mid-job can hand over to fallbackToken. */
   function httpFor({ url, token, fallbackToken = null }) {
     let current = token;
-    const send = async (method, p, init) => {
-      let res = await fetchImpl(`${url}${p}`, { method, ...init, headers: { Authorization: `Bearer ${current}`, ...init.headers } });
+    const send = async (method, p, init, fetcher = requestFetch) => {
+      let res = await fetcher(`${url}${p}`, { method, ...init, headers: { Authorization: `Bearer ${current}`, ...init.headers } });
       if (res.status === 401 && fallbackToken && current !== fallbackToken) {
         current = fallbackToken;
-        res = await fetchImpl(`${url}${p}`, { method, ...init, headers: { Authorization: `Bearer ${current}`, ...init.headers } });
+        res = await fetcher(`${url}${p}`, { method, ...init, headers: { Authorization: `Bearer ${current}`, ...init.headers } });
       }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -41,7 +67,7 @@ export function createMigrationClient({ fetchImpl = fetch, sleep = wait } = {}) 
     };
     return {
       request: (method, p, body = null) => send(method, p, body === null ? { headers: {} } : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-      sendBytes: (method, p, bytes, headers = {}) => send(method, p, { headers: { "Content-Type": "application/octet-stream", ...headers }, body: bytes }),
+      sendBytes: (method, p, bytes, headers = {}) => send(method, p, { headers: { "Content-Type": "application/octet-stream", ...headers }, body: bytes }, chunkFetch),
     };
   }
 
@@ -57,7 +83,7 @@ export function createMigrationClient({ fetchImpl = fetch, sleep = wait } = {}) 
 
   /** Saves a vault bundle from a Flashback API to destFile. onProgress gets 0 to 100 when the size is known. */
   async function downloadBundle(sourceConn, destFile, { onProgress = () => {}, signal } = {}) {
-    const res = await fetchImpl(`${sourceConn.url}/api/vault/migration-bundle`, {
+    const res = await bundleFetch(`${sourceConn.url}/api/vault/migration-bundle`, {
       headers: { Authorization: `Bearer ${sourceConn.token}` },
       signal,
     });

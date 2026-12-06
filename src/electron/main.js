@@ -305,7 +305,8 @@ async function asResult(fn) {
 function migrationClient() {
   const controller = new AbortController();
   migrationAbort = controller;
-  return createMigrationClient({ fetchImpl: (url, init = {}) => fetch(url, { ...init, signal: controller.signal }) });
+  const signalFor = (init) => (init.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal);
+  return createMigrationClient({ fetchImpl: (url, init = {}) => fetch(url, { ...init, signal: signalFor(init) }) });
 }
 
 function serverTarget({ url, token }) {
@@ -315,7 +316,14 @@ function serverTarget({ url, token }) {
   return { url: checked.url, token: String(token).trim() };
 }
 
-const sendMigrationProgress = (event) => mainWindow?.webContents.send('migration-progress', event);
+let lastMigrationPhase = null;
+const sendMigrationProgress = (event) => {
+  if (event.phase !== lastMigrationPhase) {
+    lastMigrationPhase = event.phase;
+    log.info(`Migration: ${event.phase ?? 'idle'}`);
+  }
+  mainWindow?.webContents.send('migration-progress', event);
+};
 
 ipcMain.handle('migration-preflight', (_event, server) => asResult(async () => ({
   status: await createMigrationClient().preflight(serverTarget(server ?? {})),
