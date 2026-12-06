@@ -10,6 +10,7 @@ import { configExists, readConfig, writeConfig, apiBaseUrl } from "./appConfig.j
 import * as vaults from "./vaults.js";
 import { createConnectionState } from "./connection.js";
 import { getStoredIdentity, setIdentity, setVaultIdentity } from "./identity.js";
+import { createMigrationClient, readBundleMeta } from "./migration.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -288,6 +289,106 @@ ipcMain.handle('use-remote', async (_event, id) => {
   broadcastConnection();
   return { ok: true, connection: currentConnection(), identity: probe.identity };
 });
+
+let migrationAbort = null;
+
+/** IPC drops an Error's own fields, so a migration failure crosses as a plain result. */
+async function asResult(fn) {
+  try {
+    return { ok: true, ...(await fn()) };
+  } catch (err) {
+    log.warn("Migration step failed:", err?.message ?? err);
+    return { ok: false, code: err?.code ?? null, error: err?.message ?? String(err), expected: err?.expected, actual: err?.actual };
+  }
+}
+
+function migrationClient() {
+  const controller = new AbortController();
+  migrationAbort = controller;
+  return createMigrationClient({ fetchImpl: (url, init = {}) => fetch(url, { ...init, signal: controller.signal }) });
+}
+
+function serverTarget({ url, token }) {
+  const checked = vaults.checkRemoteUrl(url);
+  if (!checked.ok) throw Object.assign(new Error(checked.error), { code: "bad-url" });
+  if (!token) throw Object.assign(new Error("Enter the server's author token."), { code: "no-token" });
+  return { url: checked.url, token: String(token).trim() };
+}
+
+const sendMigrationProgress = (event) => mainWindow?.webContents.send('migration-progress', event);
+
+ipcMain.handle('migration-preflight', (_event, server) => asResult(async () => ({
+  status: await createMigrationClient().preflight(serverTarget(server ?? {})),
+})));
+
+ipcMain.handle('migration-start', (_event, server) => asResult(async () => {
+  const target = serverTarget(server ?? {});
+  const local = connection.current();
+  if (local.kind !== 'local') throw Object.assign(new Error("Open the local vault you want to move first."), { code: "not-local" });
+  const vaultId = local.id;
+  const { counts } = await migrationClient().migrate({
+    source: { url: local.url, token: local.token },
+    target,
+    tmpDir: app.getPath('temp'),
+    onEvent: sendMigrationProgress,
+    archive: async () => {
+      const added = vaults.addRemote({ label: server.label || target.url, url: target.url, token: target.token });
+      if (!added.ok) throw Object.assign(new Error(added.error), { code: "remote" });
+      vaults.archiveVault(vaultId, { remoteId: added.remote.id, url: target.url, at: new Date().toISOString() });
+      connection.useRemote(added.remote.id);
+      broadcastConnection();
+    },
+  });
+  return { counts };
+}).finally(() => { migrationAbort = null; }));
+
+ipcMain.handle('migration-cancel', () => {
+  migrationAbort?.abort();
+  return { ok: true };
+});
+
+ipcMain.handle('migration-download', () => asResult(async () => {
+  const source = connection.current();
+  const stamp = new Date().toISOString().slice(0, 10);
+  const picked = await dialog.showSaveDialog(mainWindow, {
+    title: 'Save a copy of the vault',
+    defaultPath: `${source.label ?? 'vault'}-${stamp}.flashback-vault.zip`,
+    filters: [{ name: 'Flashback vault', extensions: ['zip'] }],
+  });
+  if (picked.canceled || !picked.filePath) return { canceled: true };
+  const { size } = await migrationClient().downloadBundle(
+    { url: source.url, token: source.token },
+    picked.filePath,
+    { onProgress: (percent) => sendMigrationProgress({ phase: 'download', percent }) },
+  );
+  return { file: picked.filePath, size };
+}).finally(() => { migrationAbort = null; }));
+
+ipcMain.handle('restore-bundle', (_event, name) => asResult(async () => {
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'Restore a vault from a copy',
+    properties: ['openFile'],
+    filters: [{ name: 'Flashback vault', extensions: ['zip'] }],
+  });
+  if (picked.canceled || !picked.filePaths?.length) return { canceled: true };
+  const file = picked.filePaths[0];
+  readBundleMeta(file);
+  const created = vaults.createVault(name);
+  if (!created.ok) throw Object.assign(new Error(created.error), { code: "create" });
+  const switched = await vaults.switchVault(created.vault.id);
+  if (!switched.ok) throw Object.assign(new Error(switched.error), { code: "switch" });
+  connection.useLocalVault();
+  broadcastConnection();
+  const local = connection.current();
+  const result = await migrationClient().uploadBundle({ url: local.url, token: local.token }, file, {
+    onProgress: (percent) => sendMigrationProgress({ phase: 'upload', percent }),
+  });
+  broadcastConnection();
+  return { vault: created.vault, counts: result?.counts ?? null };
+}).finally(() => { migrationAbort = null; }));
+
+ipcMain.handle('archive-vault', (_event, id, migratedTo) => vaults.archiveVault(id, migratedTo ?? null));
+ipcMain.handle('unarchive-vault', (_event, id) => vaults.unarchiveVault(id));
 
 ipcMain.handle('restart-app', () => {
   killApi();

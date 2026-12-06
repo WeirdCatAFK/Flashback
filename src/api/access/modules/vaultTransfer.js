@@ -146,8 +146,9 @@ function replaceDatabase(file, data) {
 /**
  * Extracts a migration bundle into an empty vault. The databases must be closed.
  * accounts.db is written only when `accounts` names a path and the bundle carries one.
+ * keepManifest keeps the target's vault.json, so a desktop vault restored from a bundle keeps the id its registry knows.
  */
-export function extractBundle(zipFile, { workspace, progress, vaultPath, accounts = null }) {
+export function extractBundle(zipFile, { workspace, progress, vaultPath, accounts = null, keepManifest = false }) {
     const zip = new AdmZip(zipFile);
     const meta = metaOf(zip);
     assertEmptyTarget({ workspace, progress });
@@ -157,7 +158,7 @@ export function extractBundle(zipFile, { workspace, progress, vaultPath, account
     const progressEntry = zip.getEntry('progress.db');
     if (progressEntry) replaceDatabase(progress, progressEntry.getData());
     const manifest = zip.getEntry('vault.json');
-    if (manifest) {
+    if (manifest && !keepManifest) {
         fs.mkdirSync(vaultPath, { recursive: true });
         fs.writeFileSync(path.join(vaultPath, 'vault.json'), manifest.getData());
     }

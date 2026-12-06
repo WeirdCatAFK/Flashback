@@ -80,6 +80,13 @@ describe('vaultTransfer', () => {
         assert.equal(fs.readFileSync(path.join(target.vaultPath, 'vault.json'), 'utf8'), '{"id":"v1"}');
     });
 
+    it('keeps the target vault.json when asked', () => {
+        const target = emptyTarget('keep-manifest');
+        fs.writeFileSync(path.join(target.vaultPath, 'vault.json'), '{"id":"local"}');
+        Transfer.extractBundle(bundle, { ...target, keepManifest: true });
+        assert.equal(fs.readFileSync(path.join(target.vaultPath, 'vault.json'), 'utf8'), '{"id":"local"}');
+    });
+
     it('rejects zip-slip entries', () => {
         const evil = path.join(ROOT, 'evil.zip');
         const zip = new AdmZip();

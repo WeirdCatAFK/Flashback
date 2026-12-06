@@ -47,7 +47,7 @@ export async function migrationStatus() {
 
 /**
  * Replaces this empty vault with a migration bundle, then rebuilds the index.
- * A server takes the bundle's accounts.db too, when it carries one; a desktop never does.
+ * A server takes the bundle's accounts.db and vault.json too; a desktop keeps its own, so its registry still knows the vault.
  */
 export async function receiveBundle(file) {
     const meta = Transfer.readBundleMeta(file);
@@ -57,7 +57,7 @@ export async function receiveBundle(file) {
     const { replaceVault } = await import('../../vaultSession.js');
     let accountsReplaced = false;
     await replaceVault(async () => {
-        Transfer.extractBundle(file, { ...target(), accounts });
+        Transfer.extractBundle(file, { ...target(), accounts, keepManifest: !getConfig()?.singleVault });
         accountsReplaced = Boolean(accounts) && meta.origin === 'server';
     });
     return { ok: true, counts: await vaultRows.countContent(), accountsReplaced };
