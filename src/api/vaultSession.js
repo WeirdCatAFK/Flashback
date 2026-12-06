@@ -3,6 +3,7 @@ import runUpdates from "./config/UpdateRunner.js";
 import { sealTools, sealEmitter } from "./seal/seal.js";
 import * as config from "./access/primitives/config.js";
 import { closeDatabase } from "./access/primitives/database.js";
+import { closeAccounts } from "./access/primitives/accounts.js";
 import { ensureManifest } from "./access/primitives/vault.js";
 import * as nodeRows from './access/resources/db/nodes.js';
 import * as Files from './access/resources/files.js';
@@ -108,6 +109,28 @@ export async function switchVault(entry) {
         return { ok: true, vault: ensureManifest() };
     } catch (err) {
         return { ok: false, error: err?.message ?? String(err) };
+    } finally {
+        switching = false;
+    }
+}
+
+/**
+ * Swaps the open vault's files while the API keeps running: requests get 503 until it reopens.
+ * fn rewrites the files with every database closed. Runs from inside an upload job, so it never waits for uploads to go idle.
+ */
+export async function replaceVault(fn) {
+    if (switching) throw new Error("A vault switch is already in progress.");
+    switching = true;
+    try {
+        await sealEmitter.quiesce();
+        closeDatabase();
+        if (config.get()?.singleVault) closeAccounts();
+        await fn();
+        let fatal = null;
+        if (!await openVault({ onFatal: (msg) => { fatal = msg; } })) throw new Error(fatal ?? "The vault did not open after the import.");
+        const Doctor = await import("./access/modules/doctor.js");
+        await Doctor.rebuildIndex();
+        return { ok: true };
     } finally {
         switching = false;
     }

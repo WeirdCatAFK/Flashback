@@ -51,6 +51,10 @@ router.post('/switch', catchError(async (req, res) => {
     res.json({ ok: true, vaultId: result.vault.id, vaultName: name });
 }));
 
+router.get('/migration', catchError(async (req, res) => {
+    res.json(await Vault.migrationStatus());
+}));
+
 router.post('/release', catchError(async (req, res) => {
     await releaseVault();
     res.json({ ok: true });

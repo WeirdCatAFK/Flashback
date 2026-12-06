@@ -10,6 +10,7 @@ import * as AnkiImport from './ankiImport.js';
 import * as ObsidianImport from './obsidianImport.js';
 import * as Subscriptions from './subscriptions.js';
 import * as Imports from './imports.js';
+import * as Vault from './vault.js';
 import { get as getConfig } from '../primitives/config.js';
 import { getStorageReport, parseSize } from '../primitives/storage.js';
 import { runWithAccount } from '../../requestContext.js';
@@ -50,6 +51,11 @@ const TARGETS = {
         route: ['documents', 'POST', '/import/obsidian'],
         valid: (t) => isPath(t.targetPath),
         run: (file, t) => ObsidianImport.importVault(file, norm(t.targetPath)),
+    },
+    vault: {
+        route: ['vault', 'POST', '/migrate'],
+        valid: () => true,
+        run: (file) => Vault.receiveBundle(file),
     },
     subscription: {
         route: ['subscriptions', 'POST', '/import'],
