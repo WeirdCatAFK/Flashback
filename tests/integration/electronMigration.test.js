@@ -44,15 +44,22 @@ async function sourceBundle() {
     });
     await Documents.submitReview('a.md', card, 1, 2.5, 1);
     await sealEmitter.flushEdits();
+    await accounts.ensureLocalAuthor(null);
+    const { token: oldToken } = await accounts.issueToken((await accounts.getAuthorAccount()).id, 'old server');
     config.set({ ...config.get(), singleVault: false });
     const bundle = await Vault.buildBundle();
     config.set({ ...config.get(), singleVault: true });
+    const serverBundle = await Vault.buildBundle();
     await releaseVault();
-    return bundle;
+    return { bundle, serverBundle, oldToken };
 }
 
-function serveBundle(file) {
+function serveBundle(file, liveCounts) {
     const server = http.createServer((req, res) => {
+        if (req.url === '/api/vault/migration') {
+            res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ counts: liveCounts.current }));
+            return;
+        }
         if (req.url !== '/api/vault/migration-bundle') {
             res.writeHead(404).end();
             return;
@@ -72,11 +79,13 @@ async function useEmptyTargetVault(name) {
 }
 
 describe('the desktop migration service', () => {
-    let api, sourceServer, bundle, source, target, readerTarget;
+    let api, sourceServer, bundle, serverBundle, oldToken, source, target, readerTarget;
+    const liveCounts = { current: null };
 
     before(async () => {
-        bundle = await sourceBundle();
-        sourceServer = await serveBundle(bundle.file);
+        ({ bundle, serverBundle, oldToken } = await sourceBundle());
+        liveCounts.current = bundle.counts;
+        sourceServer = await serveBundle(bundle.file, liveCounts);
         source = { url: `http://127.0.0.1:${sourceServer.address().port}`, token: 'local' };
 
         await useEmptyTargetVault('emtarget1');
@@ -98,6 +107,7 @@ describe('the desktop migration service', () => {
         await sealEmitter.quiesce();
         await releaseVault();
         fs.rmSync(bundle.file, { force: true });
+        fs.rmSync(serverBundle.file, { force: true });
     });
 
     it('downloadBundle writes a readable desktop bundle', async () => {
@@ -149,6 +159,22 @@ describe('the desktop migration service', () => {
         );
     });
 
+    it('migrate does not archive when the local vault changed during the move', async () => {
+        await useEmptyTargetVault('emtarget-changed');
+        liveCounts.current = { ...bundle.counts, reviews: bundle.counts.reviews + 1 };
+        const client = createMigrationClient();
+        let archived = false;
+        try {
+            await assert.rejects(
+                () => client.migrate({ source, target, tmpDir: TMP, archive: () => { archived = true; } }),
+                (err) => err.code === 'changed-during-move',
+            );
+        } finally {
+            liveCounts.current = bundle.counts;
+        }
+        assert.equal(archived, false);
+    });
+
     it('migrate moves the vault, verifies the counts, archives, and reports each phase', async () => {
         await useEmptyTargetVault('emtarget2');
         const client = createMigrationClient();
@@ -166,5 +192,19 @@ describe('the desktop migration service', () => {
         assert.equal(archived, true);
         assert.deepEqual(phases, ['preflight', 'bundle', 'upload', 'import', 'verify', 'done']);
         assert.deepEqual(fs.readdirSync(TMP).filter((n) => n.startsWith('migration-')), [], 'the temp bundle is removed');
+    });
+
+    it('sendBundle moves a server copy and finishes with the old server token', async () => {
+        await useEmptyTargetVault('emtarget-server');
+        const { token: fresh } = await accounts.issueToken((await accounts.getAuthorAccount()).id, 'new server');
+        const client = createMigrationClient();
+        const { counts, meta } = await client.sendBundle({
+            file: serverBundle.file,
+            target: { url: target.url, token: fresh, fallbackToken: oldToken },
+        });
+        assert.equal(meta.origin, 'server');
+        assert.deepEqual(counts, serverBundle.counts);
+        assert.equal(await accounts.resolveToken(fresh), null, 'the new server token went with the replaced accounts');
+        assert.ok(await accounts.resolveToken(oldToken));
     });
 });

@@ -8,7 +8,7 @@ const CANCELLABLE = new Set(['preflight', 'bundle', 'upload']);
 
 export const initialState = {
   step: 'about',
-  server: { url: '', token: '', label: '' },
+  server: { url: '', token: '', label: '', source: 'vault', oldToken: '' },
   checks: null,
   phase: null,
   percent: null,
@@ -42,7 +42,9 @@ export function migrationReducer(state, action) {
       return {
         ...state,
         step: 'check',
-        checks: action.error ? failedChecks(action.error) : checksFrom(action.status, action.localFormatVersion),
+        checks: action.error
+          ? failedChecks(action.error)
+          : checksFrom(action.status, state.server.source === 'file' ? 0 : action.localFormatVersion),
         status: action.status ?? null,
       };
     case 'next':

@@ -31,6 +31,16 @@ describe('the migration wizard state', () => {
         assert.equal(state.checks.find((c) => c.id === 'author').ok, false);
     });
 
+    test('starts with this vault as the source, and a copy file ignores the local format', () => {
+        assert.equal(initialState.server.source, 'vault');
+        const state = run([
+            { type: 'skipIntro' },
+            { type: 'field', key: 'source', value: 'file' },
+            { type: 'checked', status: { ...STATUS, formatVersion: 2 }, localFormatVersion: 3 },
+        ]);
+        assert.equal(state.checks.find((c) => c.id === 'version').ok, true);
+    });
+
     test('a newer local format fails the version check', () => {
         const checks = checksFrom({ ...STATUS, formatVersion: 2 }, 3);
         assert.equal(checks.find((c) => c.id === 'version').ok, false);

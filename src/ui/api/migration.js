@@ -3,6 +3,7 @@ const unavailable = { ok: false, error: "Not available outside the desktop app."
 
 export const migrationPreflight = async (server) => (await ipc()?.migrationPreflight?.(server)) ?? unavailable;
 export const migrationStart = async (server) => (await ipc()?.migrationStart?.(server)) ?? unavailable;
+export const migrationSendFile = async (server) => (await ipc()?.migrationSendFile?.(server)) ?? unavailable;
 export const migrationCancel = async () => (await ipc()?.migrationCancel?.()) ?? unavailable;
 export const migrationDownload = async () => (await ipc()?.migrationDownload?.()) ?? unavailable;
 export const restoreBundle = async (name) => (await ipc()?.restoreBundle?.(name)) ?? unavailable;

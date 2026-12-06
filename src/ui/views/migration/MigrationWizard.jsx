@@ -35,7 +35,7 @@ export default function MigrationWizard({ onClose }) {
       )}
       {state.step === 'transfer' && <StepTransfer state={state} onStart={start} onCancel={cancel} onBack={() => go('check')} />}
       {state.step === 'verify' && <StepVerify counts={state.counts} onNext={() => dispatch({ type: 'next' })} />}
-      {state.step === 'done' && <StepDone label={state.server.label || state.server.url} onClose={onClose} />}
+      {state.step === 'done' && <StepDone label={state.server.label || state.server.url} fromCopy={state.server.source === 'file'} onClose={onClose} />}
     </Modal>
   );
 }

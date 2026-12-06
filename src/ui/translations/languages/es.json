@@ -1816,5 +1816,13 @@
   "The download failed.": "La descarga falló.",
   "A copy of the vault": "Una copia de la bóveda",
   "Download the whole vault to move it to another server, or to stop hosting it and keep studying on this computer with Restore in Vaults.": "Descarga la bóveda completa para trasladarla a otro servidor, o para dejar de alojarla y seguir estudiando en este equipo con Restaurar en Bóvedas.",
-  "Download vault copy": "Descargar copia de la bóveda"
+  "Download vault copy": "Descargar copia de la bóveda",
+  "What to move": "Qué trasladar",
+  "This vault": "Esta bóveda",
+  "A downloaded copy": "Una copia descargada",
+  "Author token of the old server (optional)": "Token de autor del servidor anterior (opcional)",
+  "A copy downloaded from a server brings its accounts along, so afterwards the new server accepts the old server’s tokens, not its own.": "Una copia descargada de un servidor trae sus cuentas, así que después el servidor nuevo acepta los tokens del servidor anterior, no los suyos.",
+  "This vault changed while it was moving, so the server is missing the latest changes. Your local vault was not archived; move it again into a new, empty server.": "Esta bóveda cambió mientras se trasladaba, así que al servidor le faltan los últimos cambios. Tu bóveda local no se archivó; vuelve a trasladarla a un servidor nuevo y vacío.",
+  "Choose the copy and move it": "Elegir la copia y trasladarla",
+  "The copy is on the new server. Keep the file somewhere safe, or delete it once you have checked the server.": "La copia está en el servidor nuevo. Guarda el archivo en un lugar seguro, o bórralo cuando hayas comprobado el servidor."
 }

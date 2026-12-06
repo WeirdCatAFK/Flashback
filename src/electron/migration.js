@@ -156,11 +156,15 @@ export function createMigrationClient({ fetchImpl = fetch, sleep = wait } = {}) 
     try {
       onEvent({ phase: "bundle", percent: 0 });
       await downloadBundle(source, file, { onProgress: (percent) => onEvent({ phase: "bundle", percent }) });
-      const { counts } = await sendBundle({
+      const { counts, meta } = await sendBundle({
         file,
         target,
         onEvent: (e) => { if (e.phase !== "preflight") onEvent(e); },
       });
+      const local = await httpFor(source).request("GET", "/api/vault/migration");
+      if (!sameCounts(meta.counts, local.counts)) {
+        throw migrationError("changed-during-move", "This vault changed while it was moving, so the server is missing the latest changes. Your local vault was not archived.", { expected: local.counts, actual: counts });
+      }
       await archive();
       onEvent({ phase: "done" });
       return { counts };

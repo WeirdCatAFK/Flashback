@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from 'react';
 import { initialState, migrationReducer } from './migrationState.js';
-import { migrationPreflight, migrationStart, migrationCancel, onMigrationProgress } from '../../api/migration.js';
+import { migrationPreflight, migrationStart, migrationSendFile, migrationCancel, onMigrationProgress } from '../../api/migration.js';
 import { getVaultIdentity } from '../../api/vaults.js';
 
 export default function useMigrationWizard() {
@@ -26,7 +26,12 @@ export default function useMigrationWizard() {
 
   const start = async () => {
     dispatch({ type: 'progress', phase: 'preflight' });
-    const result = await migrationStart(state.server);
+    const send = state.server.source === 'file' ? migrationSendFile : migrationStart;
+    const result = await send(state.server);
+    if (result.ok && result.canceled) {
+      dispatch({ type: 'progress', phase: null });
+      return;
+    }
     dispatch(result.ok ? { type: 'finished', counts: result.counts } : { type: 'failed', ...result });
   };
 

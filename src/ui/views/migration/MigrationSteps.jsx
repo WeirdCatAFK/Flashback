@@ -1,5 +1,6 @@
 import { useT } from '../../translations/index';
 import ProgressBar from '../../components/base/ProgressBar';
+import SegmentedControl from '../../components/base/SegmentedControl';
 import { StepHead, StepNav } from '../setup/SetupSteps';
 import SetupGuide from './SetupGuide';
 import SyncOffer from './SyncOffer';
@@ -53,6 +54,18 @@ export function StepServer({ server, onChange, onBack, onGuide, onNext, busy }) 
         lede={t('Enter the server’s address and the author token from its first start. The token stays on this computer.')}
       />
       <div className="ob-field">
+        <span className="ob-label">{t('What to move')}</span>
+        <SegmentedControl
+          label={t('What to move')}
+          value={server.source}
+          onChange={(value) => onChange('source', value)}
+          options={[
+            { value: 'vault', label: t('This vault') },
+            { value: 'file', label: t('A downloaded copy') },
+          ]}
+        />
+      </div>
+      <div className="ob-field">
         <label className="ob-label" htmlFor="mg-url">{t('Server address')}</label>
         <input id="mg-url" className="field ob-in" value={server.url} placeholder="https://flashback.example.com"
           onChange={(e) => onChange('url', e.target.value)} spellCheck={false} autoComplete="off" autoFocus />
@@ -62,6 +75,14 @@ export function StepServer({ server, onChange, onBack, onGuide, onNext, busy }) 
         <input id="mg-token" type="password" className="field ob-in" value={server.token}
           onChange={(e) => onChange('token', e.target.value)} spellCheck={false} autoComplete="off" />
       </div>
+      {server.source === 'file' && (
+        <div className="ob-field">
+          <label className="ob-label" htmlFor="mg-old-token">{t('Author token of the old server (optional)')}</label>
+          <input id="mg-old-token" type="password" className="field ob-in" value={server.oldToken}
+            onChange={(e) => onChange('oldToken', e.target.value)} spellCheck={false} autoComplete="off" />
+          <span className="ob-msg">{t('A copy downloaded from a server brings its accounts along, so afterwards the new server accepts the old server’s tokens, not its own.')}</span>
+        </div>
+      )}
       <div className="ob-field">
         <label className="ob-label" htmlFor="mg-label">{t('Name in your vault list (optional)')}</label>
         <input id="mg-label" className="field ob-in" value={server.label}
@@ -161,6 +182,7 @@ function errorText(error, t) {
     case 'too-large': return t('The vault is larger than the server’s upload limit. Raise FLASHBACK_MAX_UPLOAD on the server, then try again.');
     case 'no-space': return t('The server does not have room for this vault. Raise FLASHBACK_STORAGE_LIMIT or free space, then try again.');
     case 'not-empty': return t('The server already holds a vault. Start a new server with a new FLASHBACK_VAULT_NAME.');
+    case 'changed-during-move': return t('This vault changed while it was moving, so the server is missing the latest changes. Your local vault was not archived; move it again into a new, empty server.');
     case 'mismatch': return t('The server does not hold everything that was sent. Your local vault was not archived; try again with a new, empty server.');
     default: return error?.error ?? t('The move failed.');
   }
@@ -194,7 +216,11 @@ export function StepTransfer({ state, onStart, onCancel, onBack }) {
         {!running && <button type="button" className="btn btn--ghost" onClick={onBack}>{t('Back')}</button>}
         {running && <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={!canCancel(state)}>{t('Cancel')}</button>}
         <span className="ob-grow" />
-        {!running && <button type="button" className="btn btn--quiet-accent" onClick={onStart}>{state.error ? t('Try again') : t('Move the vault')}</button>}
+        {!running && (
+          <button type="button" className="btn btn--quiet-accent" onClick={onStart}>
+            {state.error ? t('Try again') : (state.server.source === 'file' ? t('Choose the copy and move it') : t('Move the vault'))}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -211,13 +237,15 @@ export function StepVerify({ counts, onNext }) {
   );
 }
 
-export function StepDone({ label, onClose }) {
+export function StepDone({ label, fromCopy, onClose }) {
   const { t } = useT();
   return (
     <div className="ob-step">
       <StepHead
         title={t('Now connected to {label}', { label })}
-        lede={t('Your local copy is archived in Vaults. It is hidden from the vault switcher, and you can bring it back from Vaults at any time.')}
+        lede={fromCopy
+          ? t('The copy is on the new server. Keep the file somewhere safe, or delete it once you have checked the server.')
+          : t('Your local copy is archived in Vaults. It is hidden from the vault switcher, and you can bring it back from Vaults at any time.')}
       />
       <StepNav onNext={onClose} nextLabel={t('Done')} />
     </div>

@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('flashback', {
   useRemote:       (id)         => ipcRenderer.invoke('use-remote', id),
   migrationPreflight: (server)  => ipcRenderer.invoke('migration-preflight', server),
   migrationStart:  (server)     => ipcRenderer.invoke('migration-start', server),
+  migrationSendFile: (server)   => ipcRenderer.invoke('migration-send-file', server),
   migrationCancel: ()           => ipcRenderer.invoke('migration-cancel'),
   migrationDownload: ()         => ipcRenderer.invoke('migration-download'),
   restoreBundle:   (name)       => ipcRenderer.invoke('restore-bundle', name),

@@ -342,6 +342,29 @@ ipcMain.handle('migration-start', (_event, server) => asResult(async () => {
   return { counts };
 }).finally(() => { migrationAbort = null; }));
 
+ipcMain.handle('migration-send-file', (_event, server) => asResult(async () => {
+  const target = serverTarget(server ?? {});
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose a vault copy to move',
+    properties: ['openFile'],
+    filters: [{ name: 'Flashback vault', extensions: ['zip'] }],
+  });
+  if (picked.canceled || !picked.filePaths?.length) return { canceled: true };
+  const oldToken = server.oldToken ? String(server.oldToken).trim() : null;
+  const { counts, meta } = await migrationClient().sendBundle({
+    file: picked.filePaths[0],
+    target: { ...target, fallbackToken: oldToken },
+    onEvent: sendMigrationProgress,
+  });
+  const token = meta.origin === 'server' && oldToken ? oldToken : target.token;
+  const added = vaults.addRemote({ label: server.label || target.url, url: target.url, token });
+  if (!added.ok) throw Object.assign(new Error(added.error), { code: "remote" });
+  connection.useRemote(added.remote.id);
+  broadcastConnection();
+  sendMigrationProgress({ phase: 'done' });
+  return { counts };
+}).finally(() => { migrationAbort = null; }));
+
 ipcMain.handle('migration-cancel', () => {
   migrationAbort?.abort();
   return { ok: true };
