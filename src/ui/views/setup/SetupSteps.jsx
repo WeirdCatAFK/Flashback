@@ -54,7 +54,7 @@ export function StepLadder({ step, labels }) {
   );
 }
 
-function StepHead({ title, lede }) {
+export function StepHead({ title, lede }) {
   return (
     <header className="ob-head">
       <h1 className="ob-title">{title}</h1>
@@ -63,7 +63,7 @@ function StepHead({ title, lede }) {
   );
 }
 
-function StepNav({ onBack, onNext, nextLabel, busy = false }) {
+export function StepNav({ onBack, onNext, nextLabel, busy = false }) {
   const { t } = useT();
   return (
     <div className="ob-nav">
