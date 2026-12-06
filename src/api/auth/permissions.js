@@ -66,8 +66,6 @@ export const PERMISSIONS = {
     ],
 
     vault: [
-        ["GET", "/migration", AUTHOR],
-        ["GET", "/migration-bundle", AUTHOR],
         ["GET", "/", READER],
         ["*", "*", AUTHOR],
     ],

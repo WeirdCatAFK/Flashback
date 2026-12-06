@@ -1,6 +1,5 @@
 /**
  * The migration wizard as a pure reducer, so its rules are testable without React.
- * Labels and fixes are English translation keys, translated where they render.
  */
 export const STEPS = ['about', 'guide', 'server', 'check', 'transfer', 'verify', 'done'];
 export const LADDER = ['server', 'check', 'transfer', 'verify', 'done'];
@@ -17,35 +16,18 @@ export const initialState = {
   counts: null,
 };
 
-/** The checks shown before a transfer, from the server's preflight answer and the local vault's format. */
+/** The checks shown before a transfer, from the server's preflight answer and the local vault's format. Labels come from checkLabel in MigrationSteps. */
 export function checksFrom(status, localFormatVersion) {
   return [
-    {
-      id: 'author',
-      ok: true,
-      label: 'The token belongs to the server’s Author',
-      fix: 'Use the author token printed on the server’s first start.',
-    },
-    {
-      id: 'empty',
-      ok: status.empty === true,
-      label: 'The server is empty',
-      fix: 'A vault can only move into an empty server. Start the server with a new FLASHBACK_VAULT_NAME.',
-    },
-    {
-      id: 'version',
-      ok: Number(status.formatVersion ?? 0) >= Number(localFormatVersion ?? 0),
-      label: 'The server runs this Flashback or newer',
-      fix: 'Update the server, then check again.',
-    },
+    { id: 'author', ok: true },
+    { id: 'empty', ok: status.empty === true },
+    { id: 'version', ok: Number(status.formatVersion ?? 0) >= Number(localFormatVersion ?? 0) },
   ];
 }
 
 function failedChecks(error) {
-  if (error?.code === 'not-author') {
-    return [{ id: 'author', ok: false, label: 'The token belongs to the server’s Author', fix: 'Use the author token printed on the server’s first start.' }];
-  }
-  return [{ id: 'reach', ok: false, label: 'The server answers', fix: error?.error ?? 'Check the address and that the server is running.' }];
+  if (error?.code === 'not-author') return [{ id: 'author', ok: false }];
+  return [{ id: 'reach', ok: false, detail: error?.error ?? null }];
 }
 
 export function migrationReducer(state, action) {

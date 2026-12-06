@@ -23,7 +23,8 @@ function CodeBlock({ code }) {
 export default function SetupGuide() {
   const { t } = useT();
   const [route, setRoute] = useState('docker');
-  const steps = serverGuide[route];
+  const guide = serverGuide(t);
+  const steps = guide[route];
   return (
     <div className="mg-guide">
       <SegmentedControl
@@ -38,8 +39,8 @@ export default function SetupGuide() {
       <ol className="mg-steps">
         {steps.map((step) => (
           <li key={step.title} className="mg-steps__item">
-            <h3 className="mg-steps__title">{t(step.title)}</h3>
-            <p className="ob-p">{t(step.body)}</p>
+            <h3 className="mg-steps__title">{step.title}</h3>
+            <p className="ob-p">{step.body}</p>
             {step.code && <CodeBlock code={step.code} />}
           </li>
         ))}
@@ -47,11 +48,11 @@ export default function SetupGuide() {
       <section className="mg-trouble">
         <h3 className="mg-steps__title">{t('If something goes wrong')}</h3>
         <dl className="mg-trouble__list">
-          {serverGuide.troubleshooting.map((item) => (
+          {guide.troubleshooting.map((item) => (
             <div key={item.problem} className="mg-trouble__item">
-              <dt>{t(item.problem)}</dt>
+              <dt>{item.problem}</dt>
               <dd>
-                {t(item.fix)}
+                {item.fix}
                 {item.code && <CodeBlock code={item.code} />}
               </dd>
             </div>

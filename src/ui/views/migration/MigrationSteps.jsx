@@ -79,6 +79,24 @@ export function StepServer({ server, onChange, onBack, onGuide, onNext, busy }) 
   );
 }
 
+function checkLabel(id, t) {
+  switch (id) {
+    case 'author': return t('The token belongs to the server’s Author');
+    case 'empty': return t('The server is empty');
+    case 'version': return t('The server runs this Flashback or newer');
+    default: return t('The server answers');
+  }
+}
+
+function checkFix(check, t) {
+  switch (check.id) {
+    case 'author': return t('Use the author token printed on the server’s first start.');
+    case 'empty': return t('A vault can only move into an empty server. Start the server with a new FLASHBACK_VAULT_NAME.');
+    case 'version': return t('Update the server, then check again.');
+    default: return check.detail ?? t('Check the address and that the server is running.');
+  }
+}
+
 export function StepCheck({ checks, onBack, onRetry, onNext, busy }) {
   const { t } = useT();
   const allOk = checks?.every((c) => c.ok);
@@ -93,8 +111,8 @@ export function StepCheck({ checks, onBack, onRetry, onNext, busy }) {
           <li key={c.id} className={`mg-check${c.ok ? ' is-ok' : ' is-bad'}`}>
             <span className="mg-check__mark" aria-hidden="true">{c.ok ? '✓' : '✕'}</span>
             <span>
-              <span className="mg-check__label">{t(c.label)}</span>
-              {!c.ok && <span className="mg-check__fix">{t(c.fix)}</span>}
+              <span className="mg-check__label">{checkLabel(c.id, t)}</span>
+              {!c.ok && <span className="mg-check__fix">{checkFix(c, t)}</span>}
             </span>
           </li>
         ))}
@@ -110,12 +128,16 @@ export function StepCheck({ checks, onBack, onRetry, onNext, busy }) {
   );
 }
 
-const PHASES = [
-  { id: 'bundle', label: 'Packing the vault' },
-  { id: 'upload', label: 'Sending it to the server' },
-  { id: 'import', label: 'The server is opening it' },
-  { id: 'verify', label: 'Comparing what arrived' },
-];
+const PHASES = ['bundle', 'upload', 'import', 'verify'];
+
+function phaseLabel(id, t) {
+  switch (id) {
+    case 'bundle': return t('Packing the vault');
+    case 'upload': return t('Sending it to the server');
+    case 'import': return t('The server is opening it');
+    default: return t('Comparing what arrived');
+  }
+}
 
 function CountsTable({ expected, actual }) {
   const { t } = useT();
@@ -147,7 +169,7 @@ function errorText(error, t) {
 export function StepTransfer({ state, onStart, onCancel, onBack }) {
   const { t } = useT();
   const running = state.phase && state.phase !== 'done' && !state.error;
-  const current = PHASES.findIndex((p) => p.id === state.phase);
+  const current = PHASES.indexOf(state.phase);
   return (
     <div className="ob-step">
       <StepHead
@@ -155,10 +177,10 @@ export function StepTransfer({ state, onStart, onCancel, onBack }) {
         lede={t('Keep Flashback open until this finishes. Until the server starts opening the vault, you can cancel and nothing changes.')}
       />
       <ol className="mg-phases">
-        {PHASES.map((p, i) => (
-          <li key={p.id} className={`mg-phase${i < current ? ' is-done' : ''}${i === current ? ' is-here' : ''}`}>
-            <span>{t(p.label)}</span>
-            {i === current && state.percent != null && <ProgressBar value={state.percent / 100} label={t(p.label)} />}
+        {PHASES.map((id, i) => (
+          <li key={id} className={`mg-phase${i < current ? ' is-done' : ''}${i === current ? ' is-here' : ''}`}>
+            <span>{phaseLabel(id, t)}</span>
+            {i === current && state.percent != null && <ProgressBar value={state.percent / 100} label={phaseLabel(id, t)} />}
           </li>
         ))}
       </ol>

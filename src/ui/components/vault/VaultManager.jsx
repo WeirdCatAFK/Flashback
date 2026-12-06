@@ -7,6 +7,8 @@ import {
   listRemotes, addRemote, removeRemote, testRemote, connectRemote, connectLocal,
 } from '../../api/vaults.js';
 import { getAppVersion } from '../../api/desktop';
+import { migrationDownload, restoreBundle, unarchiveVault } from '../../api/migration.js';
+import MigrationWizard from '../../views/migration/MigrationWizard';
 import { vaultNameError } from '../../../shared/vaultName.js';
 import logoUrl from '../../assets/flashback.png';
 import './VaultManager.css';
@@ -62,6 +64,9 @@ export default function VaultManager({ connection, onClose }) {
   const [renameValue, setRenameValue] = useState('');
 
   const [remoteForm, setRemoteForm] = useState({ label: '', url: '', token: '' });
+  const [migrating, setMigrating] = useState(false);
+  const [showRestore, setShowRestore] = useState(false);
+  const [restoreName, setRestoreName] = useState('');
   const [showRemoteForm, setShowRemoteForm] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -99,6 +104,9 @@ export default function VaultManager({ connection, onClose }) {
   }, [refresh, t]);
 
   const newNameProblem = newVaultName ? nameErrorText(vaultNameError(newVaultName), t) : null;
+  const restoreNameProblem = restoreName ? nameErrorText(vaultNameError(restoreName), t) : null;
+  const liveVaults = vaults.filter((v) => !v.archived);
+  const archivedVaults = vaults.filter((v) => v.archived);
   const onRemote = connection?.kind === 'remote';
 
   async function handleCreate() {
@@ -156,6 +164,25 @@ export default function VaultManager({ connection, onClose }) {
     if (result?.ok !== false) onClose();
   }
 
+  async function handleRestore() {
+    if (restoreNameProblem || !restoreName.trim()) return;
+    const result = await run('restore', () => restoreBundle(restoreName.trim()), t('Vault restored.'));
+    if (result?.ok && !result.canceled) {
+      setRestoreName('');
+      setShowRestore(false);
+    }
+  }
+
+  async function handleDownload() {
+    const result = await run('download', migrationDownload);
+    if (result?.ok && !result.canceled) setNotice(t('Saved to {file}', { file: result.file }));
+  }
+
+  function closeWizard() {
+    setMigrating(false);
+    refresh();
+  }
+
   async function handleUseRemote(r) {
     const result = await run(`use-${r.id}`, () => connectRemote(r.id));
     if (result?.ok !== false) onClose();
@@ -167,7 +194,7 @@ export default function VaultManager({ connection, onClose }) {
         <aside className="vault-manager__rail" aria-label={t('Vaults and remotes')}>
           <p className="vm-section">{t('Vaults')}</p>
           <ul className="vm-list">
-            {vaults.map((v) => (
+            {liveVaults.map((v) => (
               renamingId === v.id ? (
                 <li key={v.id} className="vm-row vm-row--editing">
                   <input className="field"
@@ -218,6 +245,30 @@ export default function VaultManager({ connection, onClose }) {
               )
             ))}
           </ul>
+
+          {archivedVaults.length > 0 && (
+            <>
+              <p className="vm-section">{t('Archived')}</p>
+              <ul className="vm-list">
+                {archivedVaults.map((v) => (
+                  <Row
+                    key={v.id}
+                    disabled
+                    primaryLabel={t('Unarchive it to open it again')}
+                    name={v.name}
+                    detail={v.migratedTo?.url
+                      ? t('Moved to {url} on {date}', { url: v.migratedTo.url, date: new Date(v.migratedTo.at).toLocaleDateString() })
+                      : v.path}
+                  >
+                    <button type="button" className="btn btn--quiet btn--sm" disabled={!!busy}
+                      onClick={() => run(`unarchive-${v.id}`, () => unarchiveVault(v.id), t('Vault unarchived.'))}>
+                      {t('Unarchive')}
+                    </button>
+                  </Row>
+                ))}
+              </ul>
+            </>
+          )}
 
           <p className="vm-section">{t('Remote servers')}</p>
           {remotes.length === 0 ? (
@@ -328,6 +379,57 @@ export default function VaultManager({ connection, onClose }) {
               </button>
             </div>
 
+            <div className="vm-action">
+              <div className="vm-action__text">
+                <p className="vm-action__title">{t('Move this vault to a server')}</p>
+                <p className="vm-action__desc">{t('Send this vault, its history and your reviews to a new Flashback server, then keep working there.')}</p>
+              </div>
+              <button type="button" className="btn btn--quiet" disabled={!!busy || onRemote}
+                title={onRemote ? t('Open the local vault you want to move first.') : undefined}
+                onClick={() => setMigrating(true)}>
+                {t('Move')}
+              </button>
+            </div>
+
+            <div className="vm-action">
+              <div className="vm-action__text">
+                <p className="vm-action__title">{t('Download a copy')}</p>
+                <p className="vm-action__desc">{t('Save the open vault as one file, to keep or to restore elsewhere.')}</p>
+              </div>
+              <button type="button" className="btn btn--quiet" disabled={!!busy} onClick={handleDownload}>
+                {busy === 'download' ? t('Downloading…') : t('Download')}
+              </button>
+            </div>
+
+            <div className="vm-action">
+              <div className="vm-action__text">
+                <p className="vm-action__title">{t('Restore from a copy')}</p>
+                <p className="vm-action__desc">{t('Open a downloaded vault copy as a new vault on this computer.')}</p>
+              </div>
+              <button type="button" className="btn btn--quiet" disabled={!!busy}
+                onClick={() => { setShowRestore((s) => !s); setShowCreate(false); setShowRemoteForm(false); }}>
+                {t('Restore')}
+              </button>
+            </div>
+
+            {showRestore && (
+              <div className="vm-form">
+                <input className="field"
+                  aria-label={t('Name for the restored vault')}
+                  placeholder={t('Name for the restored vault')}
+                  autoFocus
+                  value={restoreName}
+                  onChange={(e) => setRestoreName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleRestore(); }}
+                />
+                <button type="button" className="btn btn--quiet-accent" onClick={handleRestore}
+                  disabled={!!busy || !restoreName.trim() || !!restoreNameProblem}>
+                  {busy === 'restore' ? t('Restoring…') : t('Choose the copy…')}
+                </button>
+                {restoreNameProblem && <p className="vm-msg vm-msg--error">{restoreNameProblem}</p>}
+              </div>
+            )}
+
             {showRemoteForm && (
               <div className="vm-form vm-form--fields">
                 <div className="vm-form__pair">
@@ -366,6 +468,7 @@ export default function VaultManager({ connection, onClose }) {
           </div>
         </div>
       </div>
+      {migrating && <MigrationWizard onClose={closeWizard} />}
     </Modal>
   );
 }
