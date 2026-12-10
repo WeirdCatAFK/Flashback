@@ -1,0 +1,196 @@
+/* The migration assistant: the setup wizard's report-page steps (ob-*) inside a modal,
+   plus a numbered server guide with copyable code, a list of checks and the transfer phases. */
+
+.mg-modal .ob-step {
+  gap: var(--space-4);
+}
+
+.mg-ladder .ob-ladder {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: var(--space-5);
+}
+
+.mg-link {
+  justify-self: start;
+}
+
+.mg-facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.mg-facts dt {
+  font-size: var(--text-sm);
+  color: var(--color-fg-tertiary);
+}
+
+.mg-facts dd {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--text-base);
+  line-height: 1.55;
+  color: var(--color-fg-secondary);
+}
+
+/* ── The guide ─────────────────────────────────────────────────────────── */
+
+.mg-guide {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.mg-steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.mg-steps__item {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mg-steps__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--color-fg-primary);
+}
+
+.mg-code {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.mg-code pre {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--color-fg-primary);
+}
+
+.mg-code__copy {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+.mg-trouble__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.mg-trouble__item dt {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-fg-primary);
+}
+
+.mg-trouble__item dd {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-fg-secondary);
+}
+
+/* ── Checks and phases ─────────────────────────────────────────────────── */
+
+.mg-checks,
+.mg-phases {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mg-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.mg-check__mark {
+  width: var(--space-4);
+  font-family: var(--font-mono);
+}
+
+.mg-check.is-ok .mg-check__mark {
+  color: var(--color-accent);
+}
+
+.mg-check.is-bad .mg-check__mark,
+.mg-counts .is-bad td {
+  color: var(--color-danger);
+}
+
+.mg-check__label {
+  display: block;
+  color: var(--color-fg-primary);
+}
+
+.mg-check__fix {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-fg-secondary);
+}
+
+.mg-phase {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-fg-tertiary);
+}
+
+.mg-phase.is-done {
+  color: var(--color-fg-secondary);
+}
+
+.mg-phase.is-here {
+  color: var(--color-fg-primary);
+}
+
+.mg-counts {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.mg-counts th,
+.mg-counts td {
+  padding: var(--space-1) var(--space-4) var(--space-1) 0;
+  text-align: left;
+}
+
+.mg-counts td {
+  font-family: var(--font-mono);
+}
+
+/* ── The hosted offer (hidden until it exists) ─────────────────────────── */
+
+.mg-offer {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.mg-offer__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.mg-offer__body {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-fg-secondary);
+}

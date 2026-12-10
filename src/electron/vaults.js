@@ -227,6 +227,38 @@ export async function renameVault(id, newName) {
     return { ok: true, vault: { ...entry, name: trimmed, path: newRoot } };
 }
 
+/** Hides a vault that moved to a server. Its files stay on disk; unarchiveVault brings it back. */
+export function archiveVault(id, migratedTo) {
+    if (!findEntry(id)) return { ok: false, error: "No such vault." };
+    updateConfig((c) => {
+        c.vaults = (c.vaults ?? []).map((v) => (v.id === id ? { ...v, archived: true, migratedTo } : v));
+    });
+    return { ok: true };
+}
+
+export function unarchiveVault(id) {
+    if (!findEntry(id)) return { ok: false, error: "No such vault." };
+    updateConfig((c) => {
+        c.vaults = (c.vaults ?? []).map((v) => {
+            if (v.id !== id) return v;
+            const rest = { ...v };
+            delete rest.archived;
+            delete rest.migratedTo;
+            return rest;
+        });
+    });
+    return { ok: true };
+}
+
+/** The normalized server URL, or why it cannot be used. */
+export function checkRemoteUrl(url) {
+    const normalized = normalizeUrl(url);
+    if (!normalized) return { ok: false, error: "Enter a full URL, including http:// or https://." };
+    const unusable = unusableUrlReason(normalized);
+    if (unusable) return { ok: false, error: unusable };
+    return { ok: true, url: normalized };
+}
+
 export function listRemotes() {
     const remotes = readConfig().remotes ?? [];
     return remotes.map((r) => ({ id: r.id, label: r.label, url: r.url, hasToken: !!r.tokenEnc }));

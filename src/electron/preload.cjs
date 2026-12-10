@@ -39,6 +39,19 @@ contextBridge.exposeInMainWorld('flashback', {
   getActiveConnection: ()       => ipcRenderer.invoke('get-active-connection'),
   useLocalVault:   ()           => ipcRenderer.invoke('use-local-vault'),
   useRemote:       (id)         => ipcRenderer.invoke('use-remote', id),
+  migrationPreflight: (server)  => ipcRenderer.invoke('migration-preflight', server),
+  migrationStart:  (server)     => ipcRenderer.invoke('migration-start', server),
+  migrationSendFile: (server)   => ipcRenderer.invoke('migration-send-file', server),
+  migrationCancel: ()           => ipcRenderer.invoke('migration-cancel'),
+  migrationDownload: ()         => ipcRenderer.invoke('migration-download'),
+  restoreBundle:   (name)       => ipcRenderer.invoke('restore-bundle', name),
+  archiveVault:    (id, to)     => ipcRenderer.invoke('archive-vault', id, to),
+  unarchiveVault:  (id)         => ipcRenderer.invoke('unarchive-vault', id),
+  onMigrationProgress: (cb)     => {
+    const listener = (_event, progress) => cb(progress);
+    ipcRenderer.on('migration-progress', listener);
+    return () => ipcRenderer.removeListener('migration-progress', listener);
+  },
   onConnectionChange: (cb)      => {
     const listener = (_event, connection) => cb(connection);
     ipcRenderer.on('connection-changed', listener);

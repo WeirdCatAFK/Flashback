@@ -10,6 +10,8 @@ import { useSession } from '../../utils/sessionContext.js';
 import { ROLES, ROLE_ORDER } from '../../../shared/roles.js';
 import { useT } from '../../translations/index';
 import { Rich } from '../../translations/components.jsx';
+import { useConfirm } from '../../components/base/confirmContext.js';
+import { migrationDownload, onMigrationProgress } from '../../api/migration.js';
 
 const formKeys = (onSubmit, onCancel) => (e) => {
   if (e.key === 'Enter') { e.preventDefault(); onSubmit(); }
@@ -102,6 +104,41 @@ function YouHere({ info, connection }) {
         <dt>{t('Your role')}</dt>
         <dd>{role ? <RoleLadder role={role} /> : <span className="sv-dim">{error || t('Unknown')}</span>}</dd>
       </dl>
+    </section>
+  );
+}
+
+function DownloadCopy() {
+  const { t } = useT();
+  const confirm = useConfirm();
+  const [state, setState] = useState({ busy: false, percent: null, message: null, error: null });
+
+  useEffect(() => onMigrationProgress((e) => {
+    if (e.phase === 'download') setState((s) => ({ ...s, percent: e.percent }));
+  }), []);
+
+  const download = async () => {
+    const ok = await confirm({
+      title: t('Download a copy of this vault?'),
+      message: t('The copy holds every document, the history, and every member’s account and progress. Keep it private: anyone with it can sign in as your members on a server that loads it.'),
+      confirmLabel: t('Download'),
+    });
+    if (!ok) return;
+    setState({ busy: true, percent: 0, message: null, error: null });
+    const result = await migrationDownload();
+    if (result?.ok && !result.canceled) setState({ busy: false, percent: null, message: t('Saved to {file}', { file: result.file }), error: null });
+    else setState({ busy: false, percent: null, message: null, error: result?.canceled ? null : (result?.error ?? t('The download failed.')) });
+  };
+
+  return (
+    <section className="sv-sec">
+      <h2 className="sv-h">{t('A copy of the vault')}</h2>
+      <p className="sv-lede">{t('Download the whole vault to move it to another server, or to stop hosting it and keep studying on this computer with Restore in Vaults.')}</p>
+      <button type="button" className="btn btn--quiet" onClick={download} disabled={state.busy}>
+        {state.busy ? t('Downloading… {percent}%', { percent: state.percent ?? 0 }) : t('Download vault copy')}
+      </button>
+      {state.message && <p className="sv-dim">{state.message}</p>}
+      {state.error && <p className="sv-error" role="alert">{state.error}</p>}
     </section>
   );
 }
@@ -402,6 +439,7 @@ export default function Server({ connection, onViewProgress, onViewLogs }) {
 
         <YouHere info={info} connection={connection} />
         {manage && <People people={people} onViewProgress={onViewProgress} onViewLogs={onViewLogs} />}
+        {role === ROLES.AUTHOR && <DownloadCopy />}
       </article>
     </div>
   );

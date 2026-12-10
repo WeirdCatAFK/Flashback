@@ -33,7 +33,7 @@ export default function VaultSwitcher({ connection, onManageVaults }) {
 
   const refresh = useCallback(async () => {
     const [v, r] = await Promise.all([listVaults(), listRemotes()]);
-    setVaults(v.vaults ?? []);
+    setVaults((v.vaults ?? []).filter((vault) => !vault.archived));
     setRemotes(r ?? []);
   }, []);
 

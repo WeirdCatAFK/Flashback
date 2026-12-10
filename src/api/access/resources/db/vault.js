@@ -36,3 +36,11 @@ export async function recordFormatVersion(version, description = null) {
         'INSERT OR REPLACE INTO FormatVersion (version, description) VALUES (?, ?)'
     ).run(version, description);
 }
+
+/** What a vault holds, in the terms a migration compares: documents and cards in the index, and every review in progress.db. */
+export async function countContent() {
+    const documents = (await db.prepare('SELECT COUNT(*) AS n FROM Documents').get()).n;
+    const cards = (await db.prepare('SELECT COUNT(*) AS n FROM Flashcards').get()).n;
+    const reviews = (await db.prepare('SELECT COUNT(*) AS n FROM progress.ReviewLogs').get()).n;
+    return { documents, cards, reviews };
+}

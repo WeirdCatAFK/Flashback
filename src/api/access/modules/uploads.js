@@ -10,9 +10,11 @@ import * as AnkiImport from './ankiImport.js';
 import * as ObsidianImport from './obsidianImport.js';
 import * as Subscriptions from './subscriptions.js';
 import * as Imports from './imports.js';
+import * as Vault from './vault.js';
 import { get as getConfig } from '../primitives/config.js';
 import { getStorageReport, parseSize } from '../primitives/storage.js';
 import { runWithAccount } from '../../requestContext.js';
+import { getAuthorAccount } from '../primitives/accounts.js';
 import { requiredRole } from '../../auth/permissions.js';
 import { atLeast } from '../../../shared/roles.js';
 
@@ -51,6 +53,15 @@ const TARGETS = {
         valid: (t) => isPath(t.targetPath),
         run: (file, t) => ObsidianImport.importVault(file, norm(t.targetPath)),
     },
+    vault: {
+        route: ['vault', 'POST', '/migrate'],
+        valid: () => true,
+        run: async (file, t, session) => {
+            const result = await Vault.receiveBundle(file);
+            if (result.accountsReplaced) Staging.handOver(session.id, (await getAuthorAccount()).id);
+            return result;
+        },
+    },
     subscription: {
         route: ['subscriptions', 'POST', '/import'],
         valid: (t) => typeof t.magazineId === 'string' && t.magazineId !== '' && isPath(t.targetPath),
@@ -87,6 +98,14 @@ function owned(account, id) {
 
 const stateOf = (id) => Staging.readJob(id)?.state ?? 'open';
 
+/** A vault moves in one upload at a time: a new one replaces the account's unfinished ones, which a crash or a closed app left behind. */
+function dropAbandonedVaultUploads(account) {
+    for (const id of Staging.list()) {
+        const session = Staging.read(id);
+        if (session?.accountId === account.id && session.target?.kind === 'vault' && stateOf(id) === 'open') Staging.remove(id);
+    }
+}
+
 export function open(account, { name, size, target } = {}) {
     if (!validName(name)) refuse(400, 'name must be a file name');
     if (!Number.isInteger(size) || size < 0) refuse(400, 'size must be a whole number of bytes');
@@ -101,6 +120,7 @@ export function open(account, { name, size, target } = {}) {
     if ((remaining !== null && size > remaining) || Staging.freeSpace() < size * 2) {
         refuse(507, 'The vault does not have the space for this file.', { code: 'storage_full' });
     }
+    if (target.kind === 'vault') dropAbandonedVaultUploads(account);
     const busy = Staging.list().filter((id) => Staging.read(id)?.accountId === account.id
         && ['open', 'processing'].includes(stateOf(id)));
     if (busy.length >= MAX_OPEN_SESSIONS) {
